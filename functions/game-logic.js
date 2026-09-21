@@ -254,7 +254,11 @@ export function computeEfficiencyScore({ won, cheated, attempts, totalTokens }) 
 }
 
 /**
- * Recompute authoritative session fields from attemptsData + match state.
+ * Recompute authoritative session fields from attemptsData alone —
+ * attempts, totalTokens, matchedWords/matchedWordsCount, isWin, result, and
+ * efficiencyScore are all re-derived from attemptsData[].foundWords rather
+ * than trusted from the client-written top-level fields, so a forged
+ * matchedWords/isWin combo can't slip through with self-consistent totals.
  * Returns { corrections, reasons }. corrections is null when nothing to fix
  * (caller should skip the write). When present, corrections always includes
  * scoreAudited: true so the UI/leaderboard can tell an audited doc from a
@@ -276,9 +280,17 @@ export function auditSession(sessionDoc) {
     );
 
     const targetWords = Array.isArray(sessionDoc.targetWords) ? sessionDoc.targetWords : [];
-    const matchedWords = Array.isArray(sessionDoc.matchedWords) ? sessionDoc.matchedWords : [];
-    const expectedIsWin = targetWords.length > 0
-        && targetWords.every((w) => matchedWords.includes(w));
+
+    // Derive matched words from attemptsData[].foundWords — the client-written
+    // top-level matchedWords field is not trustworthy on its own (it's what a
+    // forged session would tamper with alongside attempts/totalTokens).
+    // A blacklist violation on an attempt doesn't erase a real word match, so
+    // every attempt counts here regardless of isViolation.
+    const foundInAttempts = new Set(
+        attemptsData.flatMap((a) => (Array.isArray(a?.foundWords) ? a.foundWords : []))
+    );
+    const expectedMatchedWords = targetWords.filter((w) => foundInAttempts.has(w));
+    const expectedIsWin = targetWords.length > 0 && expectedMatchedWords.length === targetWords.length;
     const expectedResult = expectedIsWin ? 'victory' : 'defeat';
     const cheated = !!sessionDoc.cheated;
 
@@ -299,6 +311,15 @@ export function auditSession(sessionDoc) {
     if (sessionDoc.totalTokens !== expectedTotalTokens) {
         corrections.totalTokens = expectedTotalTokens;
         reasons.push('totalTokens');
+    }
+    const currentMatchedWords = Array.isArray(sessionDoc.matchedWords) ? sessionDoc.matchedWords : [];
+    const matchedWordsDiffer =
+        currentMatchedWords.length !== expectedMatchedWords.length ||
+        !expectedMatchedWords.every((w) => currentMatchedWords.includes(w));
+    if (matchedWordsDiffer) {
+        corrections.matchedWords = expectedMatchedWords;
+        corrections.matchedWordsCount = expectedMatchedWords.length;
+        reasons.push('matchedWords');
     }
     if (sessionDoc.isWin !== expectedIsWin) {
         corrections.isWin = expectedIsWin;

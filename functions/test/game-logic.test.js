@@ -384,7 +384,9 @@ describe('auditSession', () => {
         totalTokens: 300,
         efficiencyScore: 3 * 10 + 30,
         attemptsData: [
-            { totalTokens: 100 }, { totalTokens: 100 }, { totalTokens: 100 },
+            { totalTokens: 100, foundWords: ['moon'] },
+            { totalTokens: 100, foundWords: ['river'] },
+            { totalTokens: 100, foundWords: ['stone'] },
         ],
     });
 
@@ -415,7 +417,18 @@ describe('auditSession', () => {
     it('nulls the score on cheated and non-win sessions', () => {
         const cheat = auditSession({ ...legitWin(), cheated: true });
         assert.equal(cheat.corrections.efficiencyScore, null);
-        const loss = auditSession({ ...legitWin(), matchedWords: ['moon'], matchedWordsCount: 1, isWin: false, result: 'defeat', efficiencyScore: 60 });
+
+        const partialAttempts = [
+            { totalTokens: 100, foundWords: ['moon'] },
+            { totalTokens: 100, foundWords: [] },
+            { totalTokens: 100, foundWords: [] },
+        ];
+        const loss = auditSession({
+            ...legitWin(),
+            attemptsData: partialAttempts,
+            matchedWords: ['moon'], matchedWordsCount: 1,
+            isWin: false, result: 'defeat', efficiencyScore: 60,
+        });
         assert.equal(loss.corrections.efficiencyScore, null);
     });
 
@@ -424,6 +437,47 @@ describe('auditSession', () => {
         assert.equal(corrections.isWin, true);
         assert.equal(corrections.result, 'victory');
         assert.equal(corrections.efficiencyScore, 60);
+    });
+
+    it('rebuilds matchedWords from attemptsData.foundWords, not the client-written field', () => {
+        // Forged session: claims a full win with a cheap 1-attempt score, but only
+        // one word actually appears anywhere in attemptsData.
+        const forged = {
+            ...legitWin(),
+            matchedWords: ['moon', 'river', 'stone'],
+            matchedWordsCount: 3,
+            isWin: true,
+            result: 'victory',
+            attempts: 1,
+            totalTokens: 5,
+            efficiencyScore: 10,
+            attemptsData: [{ totalTokens: 5, foundWords: ['moon'] }],
+        };
+        const { corrections, reasons } = auditSession(forged);
+        assert.deepEqual(corrections.matchedWords, ['moon']);
+        assert.equal(corrections.matchedWordsCount, 1);
+        assert.equal(corrections.isWin, false);
+        assert.equal(corrections.result, 'defeat');
+        assert.equal(corrections.efficiencyScore, null);
+        assert.ok(reasons.includes('matchedWords'));
+    });
+
+    it('does not flag matchedWords when it matches attemptsData regardless of stored order', () => {
+        const reordered = { ...legitWin(), matchedWords: ['stone', 'moon', 'river'] };
+        const { corrections } = auditSession(reordered);
+        assert.equal(corrections, null);
+    });
+
+    it('counts foundWords on violation attempts too — a blacklist hit does not erase a real match', () => {
+        const withViolation = {
+            ...legitWin(),
+            attemptsData: [
+                { totalTokens: 100, foundWords: ['moon'], isViolation: true },
+                { totalTokens: 100, foundWords: ['river'] },
+                { totalTokens: 100, foundWords: ['stone'] },
+            ],
+        };
+        assert.deepEqual(auditSession(withViolation), { corrections: null, reasons: [] });
     });
 });
 
