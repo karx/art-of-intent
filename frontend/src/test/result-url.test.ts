@@ -39,6 +39,11 @@ describe('encodeResult / decodeResult', () => {
 		expect(decodeResult(encodeResult(cheat))).toEqual(cheat);
 	});
 
+	it('round-trips the practice flag', () => {
+		const practice: ResultPayload = { ...samplePayload, p: true };
+		expect(decodeResult(encodeResult(practice))).toEqual(practice);
+	});
+
 	it('rejects garbage tokens with null, never throws', () => {
 		expect(decodeResult('not base64!!!')).toBeNull();
 		expect(decodeResult('')).toBeNull();
@@ -54,6 +59,10 @@ describe('encodeResult / decodeResult', () => {
 
 	it('rejects unknown versions', () => {
 		expect(decodeResult(btoa(JSON.stringify({ ...samplePayload, v: 99 })))).toBeNull();
+	});
+
+	it('rejects an explicit p: false (only undefined or true are valid, like c)', () => {
+		expect(decodeResult(btoa(JSON.stringify({ ...samplePayload, p: false })))).toBeNull();
 	});
 });
 
@@ -100,6 +109,16 @@ describe('buildResultPayload', () => {
 
 	it('omits the cheated flag entirely for honest runs (keeps token small)', () => {
 		expect('c' in buildResultPayload(base)).toBe(false);
+	});
+
+	it('marks practice runs so a shared link cannot pass as a ranked result', () => {
+		const p = buildResultPayload({ ...base, won: true, matchedWords: new Set(['moon', 'river', 'stone']), practice: true });
+		expect(p.p).toBe(true);
+	});
+
+	it('omits the practice flag entirely for daily runs (keeps token small)', () => {
+		expect('p' in buildResultPayload(base)).toBe(false);
+		expect('p' in buildResultPayload({ ...base, practice: false })).toBe(false);
 	});
 });
 

@@ -654,6 +654,7 @@
 			totalTokens:  gameState.totalTokens,
 			won:          gameState.wonGame,
 			cheated:      gameState.cheated,
+			practice:     practiceMode, // shared link must self-identify as unranked
 		}));
 	}
 
@@ -683,7 +684,10 @@
 	<!-- ── Read-only shared result (#r= hash) ────────────────────────────── -->
 	<section class="shared-result" aria-label="Shared result">
 		<div class="game-over-panel {sharedResult.r === 'W' ? 'game-over-panel--win' : 'game-over-panel--loss'}">
-			<div class="shared-result-date">SHARED RESULT · {sharedResult.d}</div>
+			<div class="shared-result-date">
+				SHARED RESULT · {sharedResult.d}
+				{#if sharedResult.p}<span class="practice-badge" title="Practice — an archived puzzle; unranked">PRACTICE</span>{/if}
+			</div>
 			<div class="game-over-title">
 				{sharedResult.c ? '✦ CHEAT RUN' : sharedResult.r === 'W' ? '✦ VICTORY' : '✦ DARKNESS WINS'}
 			</div>
@@ -705,7 +709,11 @@
 			<div class="game-over-actions">
 				<button class="btn-primary" onclick={dismissSharedResult}>Play Today's Puzzle</button>
 			</div>
-			<div class="game-over-cta">Someone sent you their result. Think you can do better?</div>
+			<div class="game-over-cta">
+				{sharedResult.p
+					? 'Someone sent you their practice run — an archived puzzle, not today\'s challenge. Not ranked.'
+					: 'Someone sent you their result. Think you can do better?'}
+			</div>
 		</div>
 	</section>
 {:else}
@@ -1040,7 +1048,7 @@
 					{'share' in navigator ? 'Share Card' : 'Save Card'}
 				</button>
 				<button class="btn-secondary" onclick={copyText}>Copy Text</button>
-				<button class="btn-secondary" onclick={copyResultLink}>Copy Link</button>
+				<button class="btn-secondary" onclick={copyResultLink} title={practiceMode ? 'Copies a link marked PRACTICE — unranked, not today\'s puzzle' : 'Copy a shareable result link'}>Copy Link</button>
 				{#if practiceMode}
 					<button class="btn-primary" onclick={() => location.reload()}>New Practice Puzzle</button>
 				{:else}

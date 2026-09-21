@@ -16,6 +16,7 @@ export interface ResultPayload {
 	w: (0 | 1)[];         // per-target-word found bits, in target order
 	r: 'W' | 'L';         // result
 	c?: true;             // cheated (omitted for honest runs)
+	p?: true;             // practice run — unranked, not the daily puzzle (omitted for daily runs)
 }
 
 const SITE_URL = 'https://art-of-intent.netlify.app/';
@@ -29,10 +30,12 @@ export interface ResultInput {
 	totalTokens: number;
 	won: boolean;
 	cheated: boolean;
+	/** Practice-mode replay of an archived day — unranked, not the daily puzzle. */
+	practice?: boolean;
 }
 
 export function buildResultPayload(input: ResultInput): ResultPayload {
-	const { date, targetWords, matchedWords, attempts, totalTokens, won, cheated } = input;
+	const { date, targetWords, matchedWords, attempts, totalTokens, won, cheated, practice } = input;
 	const payload: ResultPayload = {
 		v: 1,
 		d: date,
@@ -45,6 +48,7 @@ export function buildResultPayload(input: ResultInput): ResultPayload {
 		r: won ? 'W' : 'L',
 	};
 	if (cheated) payload.c = true;
+	if (practice) payload.p = true;
 	return payload;
 }
 
@@ -81,6 +85,7 @@ function isValidPayload(p: unknown): p is ResultPayload {
 		(o.s === null || typeof o.s === 'number') &&
 		Array.isArray(o.w) && o.w.every((b) => b === 0 || b === 1) &&
 		(o.r === 'W' || o.r === 'L') &&
-		(o.c === undefined || o.c === true)
+		(o.c === undefined || o.c === true) &&
+		(o.p === undefined || o.p === true)
 	);
 }
