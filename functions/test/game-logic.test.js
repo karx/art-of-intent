@@ -394,10 +394,64 @@ describe('auditSession', () => {
         assert.deepEqual(auditSession(legitWin()), { corrections: null, reasons: [] });
     });
 
-    it('skips in-progress docs and docs without attemptsData', () => {
-        assert.equal(auditSession({ ...legitWin(), status: 'in_progress' }).corrections, null);
-        assert.equal(auditSession({ ...legitWin(), attemptsData: undefined }).corrections, null);
+    it('skips a genuine in-progress doc and a null doc', () => {
+        const inProgress = {
+            status: 'in_progress',
+            cheated: false,
+            targetWords: ['moon', 'river', 'stone'],
+        };
+        assert.equal(auditSession(inProgress).corrections, null);
         assert.equal(auditSession(null).corrections, null);
+    });
+
+    // Phase 0.1 / review R1 — the audit must not be bypassed by flipping one field.
+    it('voids an in-progress doc that claims a ranked victory', () => {
+        const forged = { ...legitWin(), status: 'in_progress' };
+        const { corrections, reasons } = auditSession(forged);
+        assert.ok(corrections, 'forged in-progress victory must be corrected');
+        assert.equal(corrections.isWin, false);
+        assert.equal(corrections.result, 'defeat');
+        assert.equal(corrections.efficiencyScore, null);
+        assert.equal(corrections.scoreAudited, true);
+        assert.ok(reasons.includes('efficiencyScore'));
+    });
+
+    it('voids an in-progress doc that has only a score and no attemptsData', () => {
+        const forged = {
+            status: 'in_progress',
+            targetWords: ['moon', 'river', 'stone'],
+            efficiencyScore: 10,
+        };
+        const { corrections } = auditSession(forged);
+        assert.ok(corrections);
+        assert.equal(corrections.efficiencyScore, null);
+    });
+
+    it('voids a completed victory that has no attemptsData', () => {
+        const { corrections } = auditSession({ ...legitWin(), attemptsData: undefined });
+        assert.ok(corrections, 'evidence-free victory must be corrected');
+        assert.equal(corrections.isWin, false);
+        assert.equal(corrections.result, 'defeat');
+        assert.equal(corrections.efficiencyScore, null);
+        assert.deepEqual(corrections.matchedWords, []);
+        assert.equal(corrections.attempts, 0);
+        assert.equal(corrections.totalTokens, 0);
+    });
+
+    it('does not rewrite an already-voided evidence-free doc (no write loop)', () => {
+        const voided = {
+            status: 'completed',
+            cheated: false,
+            targetWords: ['moon', 'river', 'stone'],
+            matchedWords: [],
+            matchedWordsCount: 0,
+            isWin: false,
+            result: 'defeat',
+            attempts: 0,
+            totalTokens: 0,
+            efficiencyScore: null,
+        };
+        assert.deepEqual(auditSession(voided), { corrections: null, reasons: [] });
     });
 
     it('recomputes a tampered efficiencyScore', () => {
