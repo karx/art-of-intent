@@ -268,11 +268,30 @@ export function computeEfficiencyScore({ won, cheated, attempts, totalTokens }) 
  * @returns {{ corrections: object | null, reasons: string[] }}
  */
 export function auditSession(sessionDoc) {
-    if (!sessionDoc || sessionDoc.status === 'in_progress' || !Array.isArray(sessionDoc.attemptsData)) {
+    if (!sessionDoc) {
         return { corrections: null, reasons: [] };
     }
 
-    const attemptsData = sessionDoc.attemptsData;
+    // A doc with no attemptsData is not "unauditable", it is evidence-free: treat
+    // it as zero attempts so any victory/score it claims is voided. A genuine
+    // in-progress doc claims nothing ranked, so it passes through untouched;
+    // one that claims a win or a score is a forgery and falls through to the
+    // recompute below (review R1: the audit must not be skipped by one field).
+    const claimsRanked =
+        sessionDoc.isWin === true ||
+        sessionDoc.result === 'victory' ||
+        typeof sessionDoc.efficiencyScore === 'number';
+    if (sessionDoc.status === 'in_progress') {
+        if (!claimsRanked) return { corrections: null, reasons: [] };
+        // An unfinished game cannot hold a ranked result, whatever attemptsData
+        // says. Void only the ranked fields; progress counters stay as written.
+        return {
+            corrections: { isWin: false, result: 'defeat', efficiencyScore: null, scoreAudited: true },
+            reasons: ['isWin', 'result', 'efficiencyScore'],
+        };
+    }
+
+    const attemptsData = Array.isArray(sessionDoc.attemptsData) ? sessionDoc.attemptsData : [];
     const expectedAttempts = attemptsData.length;
     const expectedTotalTokens = attemptsData.reduce(
         (sum, a) => sum + (Number(a?.totalTokens) || 0),
