@@ -254,6 +254,31 @@ export function computeEfficiencyScore({ won, cheated, attempts, totalTokens }) 
 }
 
 /**
+ * Build the server-side record of one attempt. Mirrors the client match rule
+ * (case-insensitive substring on Arty's reply) so the audit can compare like
+ * with like. totalTokens is userPromptTokens + outputTokens, the player-score
+ * basis the client uses.
+ *
+ * @param {{ responseText: string, targetWords: string[], userPromptTokens?: number,
+ *           outputTokens?: number, ts: number }} input
+ */
+export function buildAttemptRecord({ responseText, targetWords, userPromptTokens, outputTokens, ts }) {
+    const text = String(responseText ?? '');
+    const lower = text.toLowerCase();
+    const promptTokens = Number(userPromptTokens) || 0;
+    const outTokens = Number(outputTokens) || 0;
+    return {
+        ts,
+        userPromptTokens: promptTokens,
+        outputTokens: outTokens,
+        totalTokens: promptTokens + outTokens,
+        foundWords: (Array.isArray(targetWords) ? targetWords : [])
+            .filter((w) => lower.includes(String(w).toLowerCase())),
+        response: text.slice(0, 500),
+    };
+}
+
+/**
  * Recompute authoritative session fields from attemptsData alone —
  * attempts, totalTokens, matchedWords/matchedWordsCount, isWin, result, and
  * efficiencyScore are all re-derived from attemptsData[].foundWords rather
@@ -264,10 +289,19 @@ export function computeEfficiencyScore({ won, cheated, attempts, totalTokens }) 
  * scoreAudited: true so the UI/leaderboard can tell an audited doc from a
  * client-written one.
  *
+ * Server attempt log (Phase 0.3): when `serverAttempts` is supplied, it is the
+ * floor for attempts/totalTokens and the only authority for matched words on
+ * non-cheated sessions. Client-only attempts (blacklist violations cost 0
+ * tokens and never reach the callable) sit on top of the server count.
+ * `requireServerLog` marks sessions from after the cutover: a missing log then
+ * means "no evidence", so any claimed win is voided. Cheat runs are client-only
+ * by nature and are never scored, so the log does not apply to them.
+ *
  * @param {object | null} sessionDoc - raw Firestore session document data
+ * @param {{ serverAttempts?: object[] | null, requireServerLog?: boolean }} [opts]
  * @returns {{ corrections: object | null, reasons: string[] }}
  */
-export function auditSession(sessionDoc) {
+export function auditSession(sessionDoc, { serverAttempts = null, requireServerLog = false } = {}) {
     if (!sessionDoc) {
         return { corrections: null, reasons: [] };
     }
@@ -292,11 +326,19 @@ export function auditSession(sessionDoc) {
     }
 
     const attemptsData = Array.isArray(sessionDoc.attemptsData) ? sessionDoc.attemptsData : [];
-    const expectedAttempts = attemptsData.length;
-    const expectedTotalTokens = attemptsData.reduce(
-        (sum, a) => sum + (Number(a?.totalTokens) || 0),
-        0
-    );
+    const cheated = !!sessionDoc.cheated;
+    const serverLog = Array.isArray(serverAttempts)
+        ? serverAttempts
+        : (requireServerLog ? [] : null);
+    const useServerLog = serverLog !== null && !cheated;
+
+    const sumTokens = (list) => list.reduce((sum, a) => sum + (Number(a?.totalTokens) || 0), 0);
+    const expectedAttempts = useServerLog
+        ? Math.max(attemptsData.length, serverLog.length)
+        : attemptsData.length;
+    const expectedTotalTokens = useServerLog
+        ? Math.max(sumTokens(attemptsData), sumTokens(serverLog))
+        : sumTokens(attemptsData);
 
     const targetWords = Array.isArray(sessionDoc.targetWords) ? sessionDoc.targetWords : [];
 
@@ -305,13 +347,13 @@ export function auditSession(sessionDoc) {
     // forged session would tamper with alongside attempts/totalTokens).
     // A blacklist violation on an attempt doesn't erase a real word match, so
     // every attempt counts here regardless of isViolation.
+    const foundSource = useServerLog ? serverLog : attemptsData;
     const foundInAttempts = new Set(
-        attemptsData.flatMap((a) => (Array.isArray(a?.foundWords) ? a.foundWords : []))
+        foundSource.flatMap((a) => (Array.isArray(a?.foundWords) ? a.foundWords : []))
     );
     const expectedMatchedWords = targetWords.filter((w) => foundInAttempts.has(w));
     const expectedIsWin = targetWords.length > 0 && expectedMatchedWords.length === targetWords.length;
     const expectedResult = expectedIsWin ? 'victory' : 'defeat';
-    const cheated = !!sessionDoc.cheated;
 
     const expectedScore = computeEfficiencyScore({
         won: expectedIsWin,
