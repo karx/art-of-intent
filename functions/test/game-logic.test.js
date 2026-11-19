@@ -14,6 +14,7 @@ import {
     mapProviderError,
     isValidArchiveDate,
     auditSession,
+    buildAttemptRecord,
     buildEvocabilityInstruction,
     countEvocabilityHits,
 } from '../game-logic.js';
@@ -535,3 +536,134 @@ describe('auditSession', () => {
     });
 });
 
+
+// Phase 0.3 / review R2 - server-recorded attempt log.
+// artyGenerateHaiku records tokens and matches the client cannot write; the
+// audit treats that log as the floor for attempts/tokens and the authority
+// for which target words were really matched.
+describe('buildAttemptRecord', () => {
+    const base = {
+        responseText: 'The Moon rises over the river',
+        targetWords: ['moon', 'river', 'stone'],
+        userPromptTokens: 12,
+        outputTokens: 20,
+        ts: 1700000000000,
+    };
+
+    it('finds target words case-insensitively, mirroring the client match rule', () => {
+        const rec = buildAttemptRecord(base);
+        assert.deepEqual(rec.foundWords, ['moon', 'river']);
+    });
+
+    it('totals tokens as userPromptTokens + outputTokens (the player score basis)', () => {
+        const rec = buildAttemptRecord(base);
+        assert.equal(rec.totalTokens, 32);
+        assert.equal(rec.userPromptTokens, 12);
+        assert.equal(rec.outputTokens, 20);
+        assert.equal(rec.ts, 1700000000000);
+    });
+
+    it('caps stored response text at 500 chars', () => {
+        const rec = buildAttemptRecord({ ...base, responseText: 'x'.repeat(900) });
+        assert.equal(rec.response.length, 500);
+    });
+
+    it('tolerates missing token counts', () => {
+        const rec = buildAttemptRecord({ ...base, userPromptTokens: undefined, outputTokens: undefined });
+        assert.equal(rec.totalTokens, 0);
+    });
+});
+
+describe('auditSession with a server attempt log', () => {
+    const targets = ['moon', 'river', 'stone'];
+    const serverLog = () => [
+        { totalTokens: 100, foundWords: ['moon'] },
+        { totalTokens: 100, foundWords: ['river'] },
+        { totalTokens: 100, foundWords: ['stone'] },
+    ];
+    const claimedWin = (over = {}) => ({
+        status: 'completed',
+        cheated: false,
+        targetWords: targets,
+        matchedWords: targets,
+        matchedWordsCount: 3,
+        isWin: true,
+        result: 'victory',
+        attempts: 3,
+        totalTokens: 300,
+        efficiencyScore: 60,
+        attemptsData: [
+            { totalTokens: 100, foundWords: ['moon'] },
+            { totalTokens: 100, foundWords: ['river'] },
+            { totalTokens: 100, foundWords: ['stone'] },
+        ],
+        ...over,
+    });
+
+    it('a session that agrees with the server log produces no corrections', () => {
+        assert.deepEqual(
+            auditSession(claimedWin(), { serverAttempts: serverLog() }),
+            { corrections: null, reasons: [] }
+        );
+    });
+
+    it('raises forged-low tokens to the server total (R2: totalTokens:5)', () => {
+        const forged = claimedWin({
+            attempts: 1,
+            totalTokens: 5,
+            efficiencyScore: 10,
+            attemptsData: [{ totalTokens: 5, foundWords: ['moon', 'river', 'stone'] }],
+        });
+        const { corrections } = auditSession(forged, { serverAttempts: serverLog() });
+        assert.equal(corrections.attempts, 3);
+        assert.equal(corrections.totalTokens, 300);
+        assert.equal(corrections.efficiencyScore, 60);
+    });
+
+    it('drops matches the server never saw, voiding a forged win', () => {
+        const forged = claimedWin();
+        const oneMatch = [{ totalTokens: 100, foundWords: ['moon'] }];
+        const { corrections } = auditSession(forged, { serverAttempts: oneMatch });
+        assert.deepEqual(corrections.matchedWords, ['moon']);
+        assert.equal(corrections.isWin, false);
+        assert.equal(corrections.result, 'defeat');
+        assert.equal(corrections.efficiencyScore, null);
+    });
+
+    it('keeps client-only violation attempts on top of the server count', () => {
+        const withViolation = claimedWin({
+            attempts: 4,
+            efficiencyScore: 4 * 10 + 30,
+            attemptsData: [
+                { totalTokens: 0, foundWords: [], isViolation: true },
+                { totalTokens: 100, foundWords: ['moon'] },
+                { totalTokens: 100, foundWords: ['river'] },
+                { totalTokens: 100, foundWords: ['stone'] },
+            ],
+        });
+        assert.deepEqual(
+            auditSession(withViolation, { serverAttempts: serverLog() }),
+            { corrections: null, reasons: [] }
+        );
+    });
+
+    it('does not trust a cheated session matches from the server log (cheats are client-only)', () => {
+        const cheat = claimedWin({ cheated: true, efficiencyScore: null });
+        const { corrections } = auditSession(cheat, { serverAttempts: [] });
+        assert.equal(corrections, null);
+    });
+
+    it('voids a post-cutover victory that has no server log at all', () => {
+        const { corrections } = auditSession(claimedWin(), { serverAttempts: null, requireServerLog: true });
+        assert.ok(corrections);
+        assert.equal(corrections.isWin, false);
+        assert.equal(corrections.efficiencyScore, null);
+    });
+
+    it('legacy sessions without a log still audit client-side when the log is not required', () => {
+        assert.deepEqual(
+            auditSession(claimedWin(), { serverAttempts: null, requireServerLog: false }),
+            { corrections: null, reasons: [] }
+        );
+    });
+});
