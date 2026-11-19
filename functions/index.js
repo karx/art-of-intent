@@ -25,6 +25,7 @@ import {
     mapProviderError,
     isValidArchiveDate,
     auditSession,
+    buildAttemptRecord,
     buildEvocabilityInstruction,
     countEvocabilityHits,
 } from './game-logic.js';
@@ -195,6 +196,39 @@ export const saveUserSettings = onCall({
  * System prompt is built server-side from Firestore daily words —
  * the client cannot influence or inject the system instruction.
  */
+/**
+ * Append one attempt to sessionAttempts/{sessionId}. The doc is bound to the
+ * first uid that writes it, so a caller cannot pad or poison another player's
+ * log by guessing their sessionId. Failure is logged, never thrown: a logging
+ * hiccup must not cost the player their haiku. Known trade-off: a lost write
+ * leaves a gap in the log. With SERVER_LOG_START_DATE set, that gap can void a
+ * legitimate win, so the write is retried once, and the setting stays opt-in.
+ */
+async function recordServerAttempt({ sessionId, uid, dateKey, record }) {
+    const ref = db.collection('sessionAttempts').doc(sessionId);
+    for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+        await db.runTransaction(async (tx) => {
+            const snap = await tx.get(ref);
+            if (snap.exists && snap.data().userId !== uid) {
+                logger.warn('sessionAttempts_owner_mismatch', { sessionId, uid });
+                return;
+            }
+            const attempts = snap.exists ? (snap.data().attempts ?? []) : [];
+            tx.set(ref, {
+                userId: uid,
+                gameDate: dateKey,
+                attempts: [...attempts, record],
+                updatedAt: FieldValue.serverTimestamp(),
+            });
+        });
+        return;
+    } catch (err) {
+        logger.error('sessionAttempts_write_failed', { sessionId, uid, attempt, error: err.message });
+    }
+    }
+}
+
 export const artyGenerateHaiku = onCall({
     maxInstances: 10,
     timeoutSeconds: 30,
@@ -357,6 +391,24 @@ export const artyGenerateHaiku = onCall({
             candidatesTokenCount: gatewayResult.outputTokens,
             totalTokenCount:      gatewayResult.inputTokens + gatewayResult.outputTokens,
         };
+
+        // Server-side attempt log (Phase 0.3): the client cannot write this
+        // collection, so the nightly audit can verify tokens and matches
+        // against it. Practice replays (gameDate set) have no session footprint.
+        if (gameDate === undefined && typeof sessionId === 'string' && sessionId.length > 0 && sessionId.length <= 128) {
+            await recordServerAttempt({
+                sessionId,
+                uid: request.auth.uid,
+                dateKey,
+                record: buildAttemptRecord({
+                    responseText,
+                    targetWords,
+                    userPromptTokens,
+                    outputTokens: gatewayResult.outputTokens,
+                    ts: Date.now(),
+                }),
+            });
+        }
 
         return {
             success: true,
@@ -878,9 +930,25 @@ export const auditDailySessions = onSchedule({
     let batch = db.batch();
     let batchCount = 0;
 
+    // Sessions from SERVER_LOG_START_DATE on must carry a server attempt log.
+    // Unset = never required, so deploying before setting it cannot void
+    // legitimate pre-cutover wins.
+    const startDate = process.env.SERVER_LOG_START_DATE;
+    const requireServerLog = !!startDate && dateKey >= startDate;
+
+    const logRefs = snapshot.docs.map((d) => db.collection('sessionAttempts').doc(d.id));
+    const logSnaps = logRefs.length > 0 ? await db.getAll(...logRefs) : [];
+    const serverLogs = new Map(logSnaps.map((l) => [l.id, l.exists ? l.data() : null]));
+
     for (const docSnap of snapshot.docs) {
         scanned++;
-        const { corrections, reasons } = auditSession(docSnap.data());
+        const sessionDoc = docSnap.data();
+        const log = serverLogs.get(docSnap.id);
+        // The log belongs to its owner; ignore one written under another uid.
+        const serverAttempts = log && log.userId === sessionDoc.userId && Array.isArray(log.attempts)
+            ? log.attempts
+            : null;
+        const { corrections, reasons } = auditSession(sessionDoc, { serverAttempts, requireServerLog });
         if (!corrections) {
             skipped++;
             continue;

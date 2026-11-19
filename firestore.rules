@@ -120,6 +120,14 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Server-recorded attempt log (written only by artyGenerateHaiku via the
+    // admin SDK). Clients get no access: the audit trusts this log precisely
+    // because a player cannot write it. Unmatched paths are already denied; this
+    // rule makes the intent explicit and survives a future catch-all.
+    match /sessionAttempts/{sessionId} {
+      allow read, write: if false;
+    }
+
     // User AI provider settings (BYOM)
     // Encrypted API keys — owner read/write only; Cloud Functions bypass rules
     match /userSettings/{userId} {
