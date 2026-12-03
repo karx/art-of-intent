@@ -21,6 +21,7 @@ para: Area
 | Debug the nightly words | [Daily words system](areas/DAILY_WORDS_SYSTEM.md) |
 | Deploy | [Contributing: deploy order](CONTRIBUTING.md), [functions deployment](resources/FIREBASE_FUNCTIONS_DEPLOYMENT.md) |
 | Find a Firestore field | [Data model](data-model.md) |
+| Resume the current work | [Resume here](projects/RESUME_HERE.md) |
 | Pick up work | [Wishlist](future-work.md), [current plan](projects/REVIEW_FIXES_AND_GARDEN.md) |
 | Understand the product | [Vision](VISION.md) |
 
@@ -35,6 +36,7 @@ Folders follow PARA: `projects/` are runs with an end, `areas/` are maintained s
 - [MULTI_PLATFORM.md](projects/MULTI_PLATFORM.md) — Pipeline: Multi-Platform Architecture
 - [NEXT_FIVE.md](projects/NEXT_FIVE.md) — Pipeline — Next Five: Audit, Training Log, You-vs-Arty, Evocability, Doc Refresh
 - [PRACTICE_MODE.md](projects/PRACTICE_MODE.md) — Practice Mode — replay the archive
+- [RESUME_HERE.md](projects/RESUME_HERE.md) — Resume Here
 - [RESULT_URL.md](projects/RESULT_URL.md) — Result URL — shareable read-only result links
 - [REVIEW_FIXES_AND_GARDEN.md](projects/REVIEW_FIXES_AND_GARDEN.md) — Pipeline — Review Fixes, Hardening & Docs Garden
 - [STREAK_COUNTER.md](projects/STREAK_COUNTER.md) — Streak Counter — day-over-day retention
