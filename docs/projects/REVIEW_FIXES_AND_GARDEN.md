@@ -47,13 +47,25 @@ status: open
 | 0.3 server attempt log | code complete; `index.js` wiring has no automated test | `ccc94a2`, `9b415c2` |
 | 0.4 sealed sessions (rules) | code complete, emulator-verified | `d695cdb`, 21/21 rules tests |
 | 0.5, 0.6 game date | code complete; checked in a faked-Firebase UI run | `resolveAttemptDay`, `auditSweepDates`, `lib/game-date.ts` |
-| Phases 1–5 | not started | |
+| 1 answer leak | code complete | `c375c1d` |
+| UI review A–E, register tokens | fixed, checked in a faked-Firebase UI run | `380df38` and follow-ups |
+| 2 validation (2.1–2.9) | code complete | `phase2.test.ts` |
+| 3A nightly resilience | code complete | `502506c`, `functions/nightly.js` |
+| 3B, 3C, 4, 5 | not started | |
 
-Functions suite: 105/105. Frontend: 187/187, svelte-check 0 errors. Rules suite: 21/21 (`npm run test:rules`; run against emulator jar 1.20.2 directly because firebase-tools 14.25.0 failed to download its pinned 1.19.8; not wired into CI). 
+Latest: functions 127/127, frontend 233/233, svelte-check 0 errors, rules 22/22 (at Phase 1). Rules suite: 21/21 (`npm run test:rules`; run against emulator jar 1.20.2 directly because firebase-tools 14.25.0 failed to download its pinned 1.19.8; not wired into CI). 
 
 **Decision — 0.5.** A live game sends `liveDate` (today or yesterday) so a game crossing midnight keeps its words; `gameDate` still means practice. The audit sweeps two days instead of filtering on `auditedAt`, which clean docs never receive.
 
-**UI review findings (open, add to Phase 2):** unreadable difficulty badges on found words; "MIC MIC" label; three stars at 0 tok/att after a rejected prompt; the wall link after a cross-midnight finish opens the new day; phone top bar wraps.
+**UI review findings (all fixed):** unreadable difficulty badges on found words; "MIC MIC" label; three stars at 0 tok/att after a rejected prompt; the wall link after a cross-midnight finish opens the new day; phone top bar wraps.
+
+**Decision — tokens.** Register B stays. Borrowed from kaaroTaken: named ink/ground tokens for filled chips and badges, AA contrast enforced by test, one focus colour, 44px touch targets.
+
+**Decision — 1.** Probes live in `dailyReveals/{date}`; `getTrainingLog` serves them. Today and yesterday need the caller's completed session; older days are open. Practice on yesterday therefore gets no Training Log. Docs written before the deploy still expose probes on `dailyWords`.
+
+**Decision — 2.8.** Players cannot read the server log, so the wall filters shape and links only. It is not moderation.
+
+**Decision — 3A.** `generateDailyWords` now runs at 00:00, 01:00 and 02:00 UTC; later runs only finish pending steps.
 
 **Decision — 0.2 re-scoped.** Filtering on `status == 'completed'` adds little because the client writes that field, and it would hide legacy docs with no `status`. Filter instead on a server-written verified flag, after 0.3 is deployed.
 

@@ -122,6 +122,16 @@ Partial / in-progress games are **not** saved. Only authenticated users are save
 
 ---
 
+### `dailyReveals/{YYYY-MM-DD}`
+
+Probe prompts and replies (`zeroShot`, `oneShot`). No client access; served by `getTrainingLog` after game over. `dailyWords.aiEvaluation` keeps only `model`, `generatedAt`, `wordDifficulty`, `summary`.
+
+`dailyWords` also carries `enrichment.{dictionary,evocability,evaluation}` = `done` | `failed`.
+
+### `sessionAttempts/{sessionId}`
+
+Server-written attempt log (`userId`, `gameDate`, `attempts[]`). No client access; the nightly audit reads it.
+
 ### `userSettings/{userId}`
 
 **Written by:** `saveUserSettings` Cloud Function (callable) — triggered when the player saves BYOM (Bring Your Own Model) settings in the UI.
