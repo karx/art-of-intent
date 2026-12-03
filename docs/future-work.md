@@ -1,131 +1,75 @@
-﻿---
+---
 published: false
-title: "Future Work â€” Art of Intent"
+title: "Wishlist — Art of Intent"
 tags:
   - backlog
   - planning
-description: "Scoped, ready-to-implement backlog items ordered by priority. Each item has a clear goal, approach, and the exact files to change."
-date: 2026-04-25
+description: "What is worth doing next, ordered by what blocks players or trust. Rebuilt on 2026-12-03 from the review-fixes sprint; shipped history lives in crystallized/BACKLOG_SHIPPED_2026.md."
+date: 2026-12-03
 layer: L1-Instance
 maturity: BUDDING
 para: Pipeline
 ---
 
-# Future Work
+# Wishlist
 
-Items documented here are scoped, ready to implement, and ordered by priority.
+Sizes: S = under a day, M = a few days, L = needs its own pipeline doc. H numbers refer to [Hardening & Delight](projects/HARDENING_AND_DELIGHT.md).
 
----
+## Now — get the built work live
 
-## 1. Share Card Copy Improvements â€” âœ… SHIPPED (verified 2026-07-07)
+| # | Item | Size | Notes |
+|---|---|---|---|
+| 1 | Merge `kaaro/fix/firestore-rules` into `kaaro/review-fixes` | S | Both edit `firestore.rules`. Re-run `npm run test:rules` after. |
+| 2 | Open the PR, deploy rules, then functions, then merge | S | Merging publishes the frontend via Netlify, so backend first. |
+| 3 | Move probe prompts off pre-deploy `dailyWords` docs | S | Old days still expose them until migrated. |
+| 4 | Set `SERVER_LOG_START_DATE` after one clean day of logs | S | From then on a lost log write can void a real win. |
+| 5 | Leaderboard and wall filter on a server-written verified flag | S | Replaces the dropped `status` filter (plan 0.2). |
 
-> **Status:** Already implemented in `share-card.ts` â€” the card features the best-matching
-> haiku in a quote box, shows `â˜… N/M WORDS FOUND` with per-word badges, and closes with
-> "Can you guide Arty better?". The share *text* also quotes the winning haiku and links
-> to a `#r=` result URL (see Â§2). Section kept for the original rationale.
+## Next — trust and cost
 
-**Goal:** Make the end-game share image compelling enough that non-players want to click through.
+| # | Item | Size | Needs |
+|---|---|---|---|
+| 6 | Per-player daily limit on `artyGenerateHaiku` (H10) | M | A number. Suggested: 50 on the project key, 200 on a player's own key. |
+| 7 | App Check, monitor mode first (H11) | M | reCAPTCHA registration in the Firebase console; confirm Capacitor before enforcing. |
+| 8 | HSTS and report-only CSP (H12) | S | |
+| 9 | Alert on `nightly_enrichment_failed` | S | The log key exists; no alert policy does. |
 
-**Current state (stale):** The share card shows score, attempts, tokens, and a "Play at: â€¦" link. It reads like a stats dump â€” no emotional hook for someone seeing it cold.
+## Gaps found while fixing
 
-**What to change:**
+| # | Item | Size | Why |
+|---|---|---|---|
+| 10 | Tests for `functions/index.js` wiring | M | Attempt log, reveal callable and audit loop are only syntax and import checked. |
+| 11 | Rules tests in CI | S | `firebase-tools` 14.25.0 failed to download its emulator here; pin or upgrade. |
+| 12 | A reload after midnight loses an unfinished game | S | The local save is keyed by the day the page loaded. |
+| 13 | Training Log for yesterday's practice replay | S | The reveal needs a saved session, which practice never writes. |
+| 14 | Server-served haiku wall with moderation | M | Today's filter checks shape and links only. |
+| 15 | Server-scored sessions | L | Sessions are still client-written; a throwaway finished game unlocks the reveal. |
+| 16 | `trailEnd` should be `$state` | S | The one `svelte-check` warning. |
 
-### Include the winning haiku(s)
-- Surface the haiku(s) that matched a target word in the card.
-- Format as styled blockquote text â€” the haiku itself is the hook. It's poetic, brief, and surprising.
-- Example layout:
-  ```
-  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
-  â”‚  ART OF INTENT  â€¢  2026-03-09   â”‚
-  â”‚                                 â”‚
-  â”‚  "Shadows start to creep,       â”‚
-  â”‚   Guarding city, dark knight    â”‚
-  â”‚   Justice will arrive."         â”‚
-  â”‚                         âœ“ night â”‚
-  â”‚                                 â”‚
-  â”‚  3/3 words  â€¢  12 attempts      â”‚
-  â”‚  Score: 1261                    â”‚
-  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
-  ```
+## Delight
 
-### Show target words matched vs total
-- Replace the raw token count with `â˜… 3/3 words found` â€” more scannable for non-players.
-- Token count can stay as a secondary stat for the community.
+| # | Item | Size |
+|---|---|---|
+| 17 | Link previews with the player's result: move the token out of `#` (H14) | L |
+| 18 | Share to X (H15) | S |
+| 19 | Streak grace day (H16) | S |
+| 20 | Haiku wall entrance animation, win flourish (H17, H18) | S |
+| 21 | Replace the streak emoji with a themed symbol (H20) | S |
+| 22 | Apply the register tokens to the remaining literal sizes and colours | M |
+| 23 | Result card QR code | S |
 
-### Add a "Can you do better?" CTA
-- Replace the plain URL with: `Can you beat this? â†’ art-of-intent.netlify.app`
-- This reframes the share as a challenge, not a brag.
+## Parked branches — decide keep or drop
 
-**Files to change:**
-- `frontend/src/lib/share-card.ts` â€” card layout and text rendering
-- `frontend/src/routes/+page.svelte` â€” pass winning haiku(s) into `buildCardData()` (already available in `gameState.trail`)
+| Branch | What it holds |
+|---|---|
+| `claude/art-intent-byom-integration-gcd86q` | Shared BYOM gateway endpoint, logging, cost export. Changes `userSettings` shape. |
+| `claude/analyze-test-coverage-4Ln2B` | Puzzle rating and community gallery. |
+| `kaaroViewer/iframe` | Viewer embed after victory. |
+| `claude/arty-svg-widget-M1uy8` | Marked abandoned in its last commit. |
+| `fix-cors-error`, `fix-gemini-model-endpoint-4792384017911743101` | Old fixes; probably obsolete, not checked. |
 
----
+## Docs debt
 
-## 2. Result URL / Shareable Link â€” âœ… BUILT on `kaaro/fable-loop` (2026-07-07, pending merge)
-
-> **Status:** Implemented per this spec â€” see `docs/projects/RESULT_URL.md`.
-> Codec in `frontend/src/lib/result-url.ts` (TDD), read-only `#r=` view + Copy Link
-> button in `+page.svelte`, and share text links to the result URL. QR code remains phase 2.
-
-**Goal:** Let a result link reconstruct a read-only view of someone's game without requiring a Firestore lookup.
-
-**Approach:** Encode a compact result token in the URL hash.
-
-### URL format
-```
-https://art-of-intent.netlify.app/#r=<base64-token>
-```
-
-### Token payload (keep small â€” fits in a tweet)
-```json
-{
-  "d": "2026-03-09",       // date (determines which daily puzzle)
-  "a": 12,                  // attempts
-  "t": 11419,               // total tokens
-  "m": 3,                   // matches out of 3
-  "s": 1261,                // score
-  "w": [1, 0, 1]            // which target words were found (bit array)
-}
-```
-Encode with `btoa(JSON.stringify(payload))` â†’ ~80 chars. Stays under URL limits easily.
-
-### Read-only result view
-- When the page loads and detects `#r=`, decode the token and show a static result card (no game UI).
-- Shows: date, score breakdown, which words were found/missed, "Play today's puzzle" CTA.
-- No Firestore read needed â€” everything is in the URL.
-
-### Where the link appears
-1. End-game modal â€” "Copy Result Link" button alongside existing share buttons.
-2. Share card image â€” encode the URL as a QR code in the bottom-right corner (optional / phase 2).
-
-**Files to change:**
-- `frontend/src/routes/+page.svelte` â€” detect `#r=` hash on load, show result view; add "Copy Link" button to game-over banner
-- `frontend/src/lib/stores/game.svelte.ts` â€” `generateResultUrl()` helper
-
----
-
-## 3. Playability (backlog)
-
-- **Streak counter** â€” âœ… BUILT on `kaaro/fable-loop` (2026-07-07), see `docs/projects/STREAK_COUNTER.md`.
-- **Word hint** â€” âœ… BUILT on `kaaro/fable-loop` (2026-07-07). Category reveals after 3 attempts; needs `firebase deploy --only functions` for `targetCategories` to appear in new dailyWords docs. Decision note in `docs/areas/DAILY_WORDS_SYSTEM.md`.
-- **Creep animation** â€” âœ… BUILT on `kaaro/fable-loop` (2026-07-07). Counter flashes on any rise, words section shakes when an increase lands at 75+; `prefers-reduced-motion` disables both. Thresholds live in `frontend/src/lib/creep.ts`.
-- **Practice mode** — ✅ SHIPPED. Archive-date replay via `?practice=1`; server validates past `YYYY-MM-DD` (`isValidArchiveDate`); no sessions/streak/leaderboard. See `docs/projects/PRACTICE_MODE.md`.
-
----
-
-## 4. Next Five (audit / training log / you-vs-arty / evocability / docs) — ✅ BUILT on `kaaro/grok-goes-burr` (2026-07-19)
-
-> **Status:** Pipeline closed — see `docs/projects/NEXT_FIVE.md` and crystallization
-> `docs/crystallized/NEXT_FIVE_SPRINT.md`.
->
-> 1. **auditSession** — pure recompute from `attemptsData` + nightly `auditDailySessions` (00:30 UTC). Sweep-not-trigger decision.
-> 2. **Training Log** — post-game `ARTY LEARNS` tab from `dailyWords.aiEvaluation`; difficulty badges on target chips.
-> 3. **You vs Arty** — share text + share card footer line when evaluation exists.
-> 4. **Evocability probes** — 3 extra midnight calls; `evocabilityScore` next to embeddability; budget 7 → 10.
-> 5. **Doc refresh** — this file + AI_EVALUATION area + crystallization.
-
-**Deploy gate:** `firebase deploy --only functions` required for audit + evocability (frontend-only pieces ship with hosting).
-
----
-
+- Most Areas and Resources got frontmatter but were not re-verified; their descriptions say so.
+- Near-duplicate archive notes are grouped, not merged or deleted.
+- `viz-dailywords-pipeline.html` sits untracked at the repo root: keep or delete.

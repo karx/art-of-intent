@@ -12,7 +12,7 @@ updated: 2026-09-22
 layer: L1-Instance
 maturity: SEED
 para: Pipeline
-status: open
+status: superseded
 ---
 
 # Pipeline — Hardening & Delight

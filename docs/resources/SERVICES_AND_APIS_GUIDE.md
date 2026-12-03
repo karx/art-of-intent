@@ -1,3 +1,14 @@
+---
+published: false
+title: "Services and APIs Guide - Firebase Functions Deployment"
+tags: [skillsurface]
+description: "Services and APIs Guide - Firebase Functions Deployment. Frontmatter added by the docs garden; content not re-verified."
+date: 2026-04-09
+layer: L2-System
+maturity: EVERGREEN
+para: SkillSurface
+---
+
 # Services and APIs Guide - Firebase Functions Deployment
 
 ## Overview

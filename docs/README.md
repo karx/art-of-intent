@@ -1,11 +1,9 @@
 ---
 published: false
-title: "Docs Index — Art of Intent"
-tags:
-  - index
-  - meta
-description: "PARA-structured documentation index. Pipelines are bounded runs; Areas are maintained responsibilities; Skill Surfaces are callable HOWTOs; Crystallized are closed pipelines with learnings encoded."
-date: 2026-04-25
+title: "Docs Index"
+tags: [index]
+description: "Start here: docs by task, then every document by folder."
+date: 2026-12-03
 layer: L2-System
 maturity: BUDDING
 para: Area
@@ -13,123 +11,90 @@ para: Area
 
 # Documentation
 
-Follows PARA for the Agent Engineering Era:
+## I want to…
 
-| Folder | Role |
+| Task | Read |
 |---|---|
-| `projects/` | **Pipelines** — bounded runs with a goal and an end. Feature sprints, experiments. |
-| `areas/` | **Areas** — ongoing responsibilities with a quality bar to maintain. |
-| `resources/` | **Skill Surfaces** — callable knowledge. HOWTOs, guides, patterns an agent can grip. |
-| `crystallized/` | **Crystallized** — closed pipelines with learnings encoded. Static but invokable. |
+| Get oriented | [Agent guidelines](resources/AGENTS.md) |
+| Change code | [Contributing](CONTRIBUTING.md) |
+| Change scoring or anti-cheat | [Security and score integrity](areas/SECURITY_FLOW.md) |
+| Debug the nightly words | [Daily words system](areas/DAILY_WORDS_SYSTEM.md) |
+| Deploy | [Contributing: deploy order](CONTRIBUTING.md), [functions deployment](resources/FIREBASE_FUNCTIONS_DEPLOYMENT.md) |
+| Find a Firestore field | [Data model](data-model.md) |
+| Pick up work | [Wishlist](future-work.md), [current plan](projects/REVIEW_FIXES_AND_GARDEN.md) |
+| Understand the product | [Vision](VISION.md) |
 
----
+Folders follow PARA: `projects/` are runs with an end, `areas/` are maintained systems, `resources/` are how-tos, `crystallized/` are closed runs. Docs whose description says "not re-verified" may be out of date.
 
-## Frontmatter Convention
+## Projects
 
-Every doc should carry:
+- [AI_GATEWAY_ENHANCED.md](projects/AI_GATEWAY_ENHANCED.md) — Pipeline: Enhanced AI Gateway
+- [HAIKU_WALL.md](projects/HAIKU_WALL.md) — Daily Haiku Wall — communal gallery
+- [HARDENING_AND_DELIGHT.md](projects/HARDENING_AND_DELIGHT.md) — Pipeline — Hardening & Delight: Post-Review Phase Plan
+- [MULTI_PLATFORM.md](projects/MULTI_PLATFORM.md) — Pipeline: Multi-Platform Architecture
+- [NEXT_FIVE.md](projects/NEXT_FIVE.md) — Pipeline — Next Five: Audit, Training Log, You-vs-Arty, Evocability, Doc Refresh
+- [PRACTICE_MODE.md](projects/PRACTICE_MODE.md) — Practice Mode — replay the archive
+- [RESULT_URL.md](projects/RESULT_URL.md) — Result URL — shareable read-only result links
+- [REVIEW_FIXES_AND_GARDEN.md](projects/REVIEW_FIXES_AND_GARDEN.md) — Pipeline — Review Fixes, Hardening & Docs Garden
+- [STREAK_COUNTER.md](projects/STREAK_COUNTER.md) — Streak Counter — day-over-day retention
 
-```yaml
----
-published: false
-title: ""
-tags: []
-description: ""          # 1–3 sentences: what this is and why it matters
-date: YYYY-MM-DD         # last meaningful update
-layer: ""                # L4-Identity | L3-Principle | L2-System | L1-Instance
-maturity: ""             # STUB | SEED | BUDDING | EVERGREEN
-para: ""                 # Pipeline | Area | SkillSurface | Crystallized
----
-```
+## Areas
 
-**Maturity:** STUB < 50 words · SEED 50–249 · BUDDING 250–699 · EVERGREEN 700+
+- [AI_EVALUATION.md](areas/AI_EVALUATION.md) — AI Evaluation — Design & Methodology
+- [ANALYTICS_STRATEGY.md](areas/ANALYTICS_STRATEGY.md) — Analytics Strategy for Art of Intent
+- [AUTH_FLOW_DESIGN.md](areas/AUTH_FLOW_DESIGN.md) — Authentication Flow Design
+- [CREEP_SYSTEM.md](areas/CREEP_SYSTEM.md) — Creep/Darkness System
+- [DAILY_WORDS_SYSTEM.md](areas/DAILY_WORDS_SYSTEM.md) — Daily Words System
+- [DATA_PIPELINE.md](areas/DATA_PIPELINE.md) — Data Pipeline Documentation
+- [DOS_THEME_GUIDELINES.md](areas/DOS_THEME_GUIDELINES.md) — MS-DOS Console Theme Guidelines
+- [FEEDBACK_SYSTEM_MAINTAINER_GUIDE.md](areas/FEEDBACK_SYSTEM_MAINTAINER_GUIDE.md) — Feedback System - Maintainer Guide
+- [FIREBASE_FUNCTIONS_ARCHITECTURE.md](areas/FIREBASE_FUNCTIONS_ARCHITECTURE.md) — Cloud Functions
+- [MOBILE_AUTH_UX.md](areas/MOBILE_AUTH_UX.md) — Mobile Authentication UX Design
+- [PLAYER_FEEDBACK.md](areas/PLAYER_FEEDBACK.md) — Player & Contributor Feedback
+- [PROMPT_PURIFY_README.md](areas/PROMPT_PURIFY_README.md) — PromptPurify — Client-Side Prompt Injection Detection
+- [SCHEMA_ORG.md](areas/SCHEMA_ORG.md) — Schema.org Implementation
+- [SECURITY_FLOW.md](areas/SECURITY_FLOW.md) — Security and Score Integrity
+- [SECURITY_SIGNALS_GUIDE.md](areas/SECURITY_SIGNALS_GUIDE.md) — Security Signals UI Guide
+- [SECURITY_SIGNALS_INTEGRATION.md](areas/SECURITY_SIGNALS_INTEGRATION.md) — Security Signals Integration with Trail Stats
+- [SOCIAL_MEDIA_METADATA.md](areas/SOCIAL_MEDIA_METADATA.md) — Social Media Metadata Strategy
+- [THEME_SYSTEM_DESIGN.md](areas/THEME_SYSTEM_DESIGN.md) — Theme System Design
+- [TRACKING.md](areas/TRACKING.md) — Session Tracking & Analytics
+- [TRAIL_STATS_DESIGN.md](areas/TRAIL_STATS_DESIGN.md) — Trail Stats Design Specification
+- [VALIDATION.md](areas/VALIDATION.md) — Schema.org Validation Guide
+- [VIOLATION_UX_GUIDE.md](areas/VIOLATION_UX_GUIDE.md) — Violation & Feedback UX
 
----
+## Resources
 
-## Pipelines (`projects/`)
+- [AGENTS.md](resources/AGENTS.md) — Agent Guidelines — Art of Intent
+- [ANALYTICS_PLAN.md](resources/ANALYTICS_PLAN.md) — Analytics Enhancements Plan
+- [DEPLOY_INSTRUCTIONS.md](resources/DEPLOY_INSTRUCTIONS.md) — Deployment Instructions for Firebase Functions
+- [FIREBASE_FUNCTIONS_DEPLOYMENT.md](resources/FIREBASE_FUNCTIONS_DEPLOYMENT.md) — Firebase Functions Deployment Guide
+- [FIREBASE_SETUP.md](resources/FIREBASE_SETUP.md) — Firebase Setup Guide
+- [FIRESTORE_RULES_DEPLOYMENT.md](resources/FIRESTORE_RULES_DEPLOYMENT.md) — Firestore Rules Deployment Guide
+- [GRANT_PERMISSIONS.md](resources/GRANT_PERMISSIONS.md) — Grant Service Account Permissions
+- [ICONS.md](resources/ICONS.md) — Icon System - Art of Intent
+- [IMAGES.md](resources/IMAGES.md) — Image Assets Guide
+- [OG_IMAGE_GENERATION.md](resources/OG_IMAGE_GENERATION.md) — OG Image Generation Guide
+- [OPENGRAPH.md](resources/OPENGRAPH.md) — Open Graph Implementation
+- [PKM_STRATEGY.md](resources/PKM_STRATEGY.md) — PKM Strategy & Digital Garden — Art of Intent
+- [PROJECT_STRUCTURE_TEMPLATE.md](resources/PROJECT_STRUCTURE_TEMPLATE.md) — Project Structure & Digital Garden — Template for Developers
+- [SERVICES_AND_APIS_GUIDE.md](resources/SERVICES_AND_APIS_GUIDE.md) — Services and APIs Guide - Firebase Functions Deployment
+- [SETUP.md](resources/SETUP.md) — Setup Guide
+- [XSS_TEST_INSTRUCTIONS.md](resources/XSS_TEST_INSTRUCTIONS.md) — XSS Protection Test Instructions (DOMPurify)
 
-Active runs with a goal and a definition of done. When closed, write a crystallization note.
+## Crystallized
 
-| File | Status |
-|---|---|
-| [MULTI_PLATFORM.md](projects/MULTI_PLATFORM.md) | Phases 1–4 complete — Phase 5 (native dirs, archive old files) open |
-| [AI_GATEWAY_ENHANCED.md](projects/AI_GATEWAY_ENHANCED.md) | Planning — retry, cache, logging, rate limiting |
+- [BACKLOG_SHIPPED_2026.md](crystallized/BACKLOG_SHIPPED_2026.md) — Backlog Shipped, 2026
+- [FABLE_LOOP_SPRINT.md](crystallized/FABLE_LOOP_SPRINT.md) — Fable Loop Sprint — result links, streak, hints, creep feedback
+- [FIREBASE_ARCHITECTURE_LEGACY.md](crystallized/FIREBASE_ARCHITECTURE_LEGACY.md) — Crystallized: Firebase Architecture (Vanilla JS Era)
+- [MULTI_PLATFORM_MIGRATION.md](crystallized/MULTI_PLATFORM_MIGRATION.md) — Crystallized: Multi-Platform Migration
+- [NEXT_FIVE_SPRINT.md](crystallized/NEXT_FIVE_SPRINT.md) — Next Five Sprint — audit, Training Log, You-vs-Arty, evocability, docs
+- [REVIEW_FIXES_SPRINT.md](crystallized/REVIEW_FIXES_SPRINT.md) — Review Fixes Sprint
 
----
+## Root
 
-## Areas (`areas/`)
-
-Ongoing responsibilities. No end date, but a quality bar to maintain.
-
-> Docs marked **STALE** describe the old vanilla JS era — they are preserved for historical context but should not be trusted as current.
-
-**Architecture & Systems**
-- [FIREBASE_FUNCTIONS_ARCHITECTURE.md](areas/FIREBASE_FUNCTIONS_ARCHITECTURE.md)
-- [DATA_PIPELINE.md](areas/DATA_PIPELINE.md)
-- [DAILY_WORDS_SYSTEM.md](areas/DAILY_WORDS_SYSTEM.md)
-- [CREEP_SYSTEM.md](areas/CREEP_SYSTEM.md)
-- [FIREBASE_ARCHITECTURE_LEGACY.md](crystallized/FIREBASE_ARCHITECTURE_LEGACY.md) — **Crystallized** (vanilla JS era schema; dead collections)
-
-**Security**
-- [SECURITY_SIGNALS_GUIDE.md](areas/SECURITY_SIGNALS_GUIDE.md)
-- [SECURITY_SIGNALS_INTEGRATION.md](areas/SECURITY_SIGNALS_INTEGRATION.md)
-- [PROMPT_PURIFY_README.md](areas/PROMPT_PURIFY_README.md)
-- [VIOLATION_UX_GUIDE.md](areas/VIOLATION_UX_GUIDE.md)
-- [VALIDATION.md](areas/VALIDATION.md)
-- [SECURITY_FLOW.md](areas/SECURITY_FLOW.md)
-
-**Design & UX**
-- [DOS_THEME_GUIDELINES.md](areas/DOS_THEME_GUIDELINES.md)
-- [THEME_SYSTEM_DESIGN.md](areas/THEME_SYSTEM_DESIGN.md)
-- [TRAIL_STATS_DESIGN.md](areas/TRAIL_STATS_DESIGN.md)
-- [AUTH_FLOW_DESIGN.md](areas/AUTH_FLOW_DESIGN.md)
-- [MOBILE_AUTH_UX.md](areas/MOBILE_AUTH_UX.md)
-- [FEEDBACK_SYSTEM_MAINTAINER_GUIDE.md](areas/FEEDBACK_SYSTEM_MAINTAINER_GUIDE.md)
-- [PLAYER_FEEDBACK.md](areas/PLAYER_FEEDBACK.md) — Raw player and contributor feedback from early playtesting; seeds for future-work
-
-**Analytics & SEO**
-- [ANALYTICS_STRATEGY.md](areas/ANALYTICS_STRATEGY.md)
-- [TRACKING.md](areas/TRACKING.md)
-- [SCHEMA_ORG.md](areas/SCHEMA_ORG.md)
-- [SOCIAL_MEDIA_METADATA.md](areas/SOCIAL_MEDIA_METADATA.md)
-- [AI_EVALUATION.md](areas/AI_EVALUATION.md)
-
----
-
-## Skill Surfaces (`resources/`)
-
-Callable knowledge — HOWTOs and guides an agent can follow without asking.
-
-- [AGENTS.md](resources/AGENTS.md) — **Start here.** Stack facts, key files, critical patterns, do-nots.
-- [SETUP.md](resources/SETUP.md)
-- [FIREBASE_SETUP.md](resources/FIREBASE_SETUP.md)
-- [FIREBASE_FUNCTIONS_DEPLOYMENT.md](resources/FIREBASE_FUNCTIONS_DEPLOYMENT.md)
-- [FIRESTORE_RULES_DEPLOYMENT.md](resources/FIRESTORE_RULES_DEPLOYMENT.md)
-- [DEPLOY_INSTRUCTIONS.md](resources/DEPLOY_INSTRUCTIONS.md)
-- [GRANT_PERMISSIONS.md](resources/GRANT_PERMISSIONS.md)
-- [SERVICES_AND_APIS_GUIDE.md](resources/SERVICES_AND_APIS_GUIDE.md)
-- [ANALYTICS_PLAN.md](resources/ANALYTICS_PLAN.md)
-- [OG_IMAGE_GENERATION.md](resources/OG_IMAGE_GENERATION.md)
-- [OPENGRAPH.md](resources/OPENGRAPH.md)
-- [IMAGES.md](resources/IMAGES.md)
-- [ICONS.md](resources/ICONS.md)
-- [XSS_TEST_INSTRUCTIONS.md](resources/XSS_TEST_INSTRUCTIONS.md)
-- [PROJECT_STRUCTURE_TEMPLATE.md](resources/PROJECT_STRUCTURE_TEMPLATE.md) — Reusable project structure + PARA gardening guide for new projects
-
----
-
-## Crystallized (`crystallized/`)
-
-Closed pipelines with learnings encoded. Read-only — static but invokable.
-
-- [MULTI_PLATFORM_MIGRATION.md](crystallized/MULTI_PLATFORM_MIGRATION.md) — What was built, key decisions, surprises, reusable patterns from the SvelteKit migration.
-- [FIREBASE_ARCHITECTURE_LEGACY.md](crystallized/FIREBASE_ARCHITECTURE_LEGACY.md) — Vanilla JS era Firestore schema; historical reference only.
-
-See [crystallized/](crystallized/) for historical deployment logs, release notes, and legacy design docs.
-
----
-
-## Root Docs
-
-- [VISION.md](VISION.md) — Product north star and design principles
-- [future-work.md](future-work.md) — Scoped, ready-to-implement backlog (file paths updated for SvelteKit stack)
-- [data-model.md](data-model.md) — Firestore collections and field inventory
+- [CONTRIBUTING.md](CONTRIBUTING.md)
+- [VISION.md](VISION.md)
+- [data-model.md](data-model.md)
+- [future-work.md](future-work.md) — wishlist
+- [Archive index](archives/INDEX.md) — historical records

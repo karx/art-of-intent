@@ -1,3 +1,14 @@
+---
+published: false
+title: "Grant Service Account Permissions"
+tags: [skillsurface]
+description: "Grant Service Account Permissions. Frontmatter added by the docs garden; content not re-verified."
+date: 2026-04-09
+layer: L2-System
+maturity: BUDDING
+para: SkillSurface
+---
+
 # Grant Service Account Permissions
 
 ## Service Account Details

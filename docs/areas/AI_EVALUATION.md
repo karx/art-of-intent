@@ -1,3 +1,14 @@
+---
+published: false
+title: "AI Evaluation — Design & Methodology"
+tags: [area]
+description: "AI Evaluation — Design & Methodology. Frontmatter added by the docs garden; content not re-verified."
+date: 2026-08-17
+layer: L2-System
+maturity: EVERGREEN
+para: Area
+---
+
 # AI Evaluation — Design & Methodology
 
 > Status: v2 **implemented** (2026-07-19). Zero-shot + one-shot probes, Training Log UI, evocability batch.

@@ -1,3 +1,14 @@
+---
+published: false
+title: "Image Assets Guide"
+tags: [skillsurface]
+description: "Image Assets Guide. Frontmatter added by the docs garden; content not re-verified."
+date: 2025-10-24
+layer: L2-System
+maturity: EVERGREEN
+para: SkillSurface
+---
+
 # Image Assets Guide
 
 ## Required Images for Social Media & PWA

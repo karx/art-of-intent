@@ -1,3 +1,14 @@
+---
+published: false
+title: "Firebase Setup Guide"
+tags: [skillsurface]
+description: "Firebase Setup Guide. Frontmatter added by the docs garden; content not re-verified."
+date: 2025-10-24
+layer: L2-System
+maturity: EVERGREEN
+para: SkillSurface
+---
+
 # Firebase Setup Guide
 
 ## Quick Start - Enable Firebase Services

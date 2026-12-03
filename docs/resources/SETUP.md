@@ -1,3 +1,14 @@
+---
+published: false
+title: "Setup Guide"
+tags: [skillsurface]
+description: "Setup Guide. Frontmatter added by the docs garden; content not re-verified."
+date: 2025-10-24
+layer: L2-System
+maturity: EVERGREEN
+para: SkillSurface
+---
+
 # Setup Guide
 
 ## Quick Start
@@ -215,7 +226,7 @@ art-of-intent/
 
 ### Adding Features
 
-See [PROJECT_STATUS.md](./PROJECT_STATUS.md) for the wishlist and roadmap.
+See [PROJECT_STATUS.md](../archives/release/PROJECT_STATUS.md) for the wishlist and roadmap.
 
 ---
 

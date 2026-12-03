@@ -1,3 +1,14 @@
+---
+published: false
+title: "Social Media Metadata Strategy"
+tags: [area]
+description: "Social Media Metadata Strategy. Frontmatter added by the docs garden; content not re-verified."
+date: 2026-04-09
+layer: L2-System
+maturity: EVERGREEN
+para: Area
+---
+
 # Social Media Metadata Strategy
 
 ## Overview

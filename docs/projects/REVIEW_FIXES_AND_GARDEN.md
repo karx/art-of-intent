@@ -10,7 +10,7 @@ tags:
 description: "Phase plan, TDD-first, that closes the 2026-11-16 code review of kaaro/grok-goes-burr (audit bypasses, pre-game answer leak, date stamping, validation gaps), folds in the open Hardening & Delight items, and ends with a docs garden that restructures and lints every markdown file for developer experience."
 date: 2026-11-16
 layer: L1-Instance
-maturity: SEED
+maturity: EVERGREEN
 para: Pipeline
 status: open
 ---
@@ -38,7 +38,7 @@ status: open
 
 ---
 
-## Progress (2026-12-03, branch `kaaro/review-fixes`, not pushed, nothing deployed)
+## Progress (2026-12-03, branch `kaaro/review-fixes`, nothing deployed)
 
 | Item | State | Evidence |
 |---|---|---|
@@ -51,7 +51,15 @@ status: open
 | UI review A–E, register tokens | fixed, checked in a faked-Firebase UI run | `380df38` and follow-ups |
 | 2 validation (2.1–2.9) | code complete | `phase2.test.ts` |
 | 3A nightly resilience | code complete | `502506c`, `functions/nightly.js` |
-| 3B, 3C, 4, 5 | not started | |
+| 5 docs garden | done | `scripts/docs-lint.mjs`, [close-out](../crystallized/REVIEW_FIXES_SPRINT.md) |
+| 3B spend control | blocked on a daily limit and App Check registration | |
+| 3C headers, 4 delight | not started | |
+
+Branch pushed to GitHub at `ef669f4`; the garden commits follow it locally. Nothing deployed.
+
+**Remaining order:** merge the rules branch, open the PR, deploy (rules, functions, merge), 3B, 3C, 4. Open items are tracked in the [wishlist](../future-work.md).
+
+**Garden deviations from the Phase 5 plan:** encoding was repaired by reversing the transcoding, not retyped; the `EVERGREEN` age rule was not built; archives were regrouped but not merged; most older Areas and Resources got frontmatter without re-verification.
 
 Latest: functions 127/127, frontend 233/233, svelte-check 0 errors, rules 22/22 (at Phase 1). Rules suite: 21/21 (`npm run test:rules`; run against emulator jar 1.20.2 directly because firebase-tools 14.25.0 failed to download its pinned 1.19.8; not wired into CI). 
 

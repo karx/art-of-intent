@@ -1,3 +1,14 @@
+---
+published: false
+title: "Analytics Strategy for Art of Intent"
+tags: [area]
+description: "Analytics Strategy for Art of Intent. Frontmatter added by the docs garden; content not re-verified."
+date: 2025-10-24
+layer: L2-System
+maturity: EVERGREEN
+para: Area
+---
+
 # Analytics Strategy for Art of Intent
 
 ## Current Setup

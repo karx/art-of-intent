@@ -1,3 +1,14 @@
+---
+published: false
+title: "Firestore Rules Deployment Guide"
+tags: [skillsurface]
+description: "Firestore Rules Deployment Guide. Frontmatter added by the docs garden; content not re-verified."
+date: 2025-10-24
+layer: L2-System
+maturity: EVERGREEN
+para: SkillSurface
+---
+
 # Firestore Rules Deployment Guide
 
 **Issue:** Missing or insufficient permissions when fetching leaderboard data

@@ -6,6 +6,7 @@ on:
     paths:
       - 'frontend/**'
       - 'functions/**'
+      - 'shared/**'
       - 'netlify.toml'
       - '.github/workflows/web.yml'
   pull_request:
@@ -13,6 +14,7 @@ on:
     paths:
       - 'frontend/**'
       - 'functions/**'
+      - 'shared/**'
 
 concurrency:
   group: web-${{ github.ref }}
@@ -51,7 +53,7 @@ jobs:
         working-directory: functions
 
       - name: Functions tests
-        run: node --test test/game-logic.test.js test/gateway.test.js test/crypto.test.js
+        run: npm test
         working-directory: functions
 
   build:

@@ -5,7 +5,7 @@ tags:
   - agents
   - reference
 description: "How AI agents should orient in this codebase. Stack facts, key files, patterns to follow, and known pitfalls."
-date: 2026-04-25
+date: 2026-12-03
 layer: L2-System
 maturity: BUDDING
 para: SkillSurface
@@ -43,7 +43,8 @@ The old stack (vanilla JS, 35 files, Python dev server) is fully retired. Any do
 | `frontend/src/lib/share-card.ts` | SVG share card generator — cheat-aware, gold branding for cheat sessions |
 | `frontend/src/lib/firebase.ts` | Firebase SDK init — Firestore `alpha` db, Auth, Functions |
 | `frontend/src/lib/scoring.ts` | Pure scoring logic — `calculateEfficiency()`, `getRating()` |
-| `functions/index.js` | Both Cloud Functions: `artyGenerateHaiku` + `generateDailyWords` |
+| `functions/index.js` | Cloud Function wiring (six functions) |
+| `functions/game-logic.js`, `functions/nightly.js` | Pure server logic |
 | `functions/gateway/` | Multi-provider AI dispatcher — Gemini, OpenAI, Anthropic, Custom |
 | `functions/crypto.js` | AES-256-GCM encrypt/decrypt for BYOM API keys |
 
@@ -63,7 +64,7 @@ The old stack (vanilla JS, 35 files, Python dev server) is fully retired. Any do
 
 **Error propagation.** Cloud Function throws typed `HttpsError` with structured `details`. `callArtyAPI()` in `api.ts` switches on `error.code` and returns a typed result — callers render it inline, never throw to the browser.
 
-**Cheat sessions.** If a player uses a BYOM key against the live puzzle, `cheated = true` is written to the session. Cheat sessions show gold card branding, have `efficiencyScore: null`, and are separated into a "cheat hall" on the leaderboard.
+**Cheat sessions.** A cheat code sets `cheated = true` on the session. Cheat sessions show gold card branding, have `efficiencyScore: null`, and are separated into a "cheat hall" on the leaderboard.
 
 ---
 
