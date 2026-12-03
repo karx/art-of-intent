@@ -38,7 +38,7 @@ status: open
 
 ---
 
-## Progress (2026-12-03, branch `kaaro/review-fixes`, nothing deployed)
+## Progress (2026-12-03, branch `kaaro/review-fixes`, backend deployed)
 
 | Item | State | Evidence |
 |---|---|---|
@@ -52,12 +52,13 @@ status: open
 | 2 validation (2.1–2.9) | code complete | `phase2.test.ts` |
 | 3A nightly resilience | code complete | `502506c`, `functions/nightly.js` |
 | 5 docs garden | done | `scripts/docs-lint.mjs`, [close-out](../crystallized/REVIEW_FIXES_SPRINT.md) |
+| deploy | rules, indexes and six functions live on Node 22 | 2026-12-03; frontend waits for the merge |
 | 3B spend control | blocked on a daily limit and App Check registration | |
 | 3C headers, 4 delight | not started | |
 
-Branch pushed to GitHub at `ef669f4`; the garden commits follow it locally. Nothing deployed.
+**Found at deploy:** Node 20 was decommissioned (moved to 22). The attempt log voided wins on partial data before any cutover (fixed: ignored until `SERVER_LOG_START_DATE`). `generateDailyWords` holds a rejected Gemini key (open).
 
-**Remaining order:** merge the rules branch, open the PR, deploy (rules, functions, merge), 3B, 3C, 4. Open items are tracked in the [wishlist](../future-work.md).
+**Remaining order:** fix the nightly key, merge the PR, 3B, 3C, 4. Open items are tracked in the [wishlist](../future-work.md).
 
 **Garden deviations from the Phase 5 plan:** encoding was repaired by reversing the transcoding, not retyped; the `EVERGREEN` age rule was not built; archives were regrouped but not merged; most older Areas and Resources got frontmatter without re-verification.
 

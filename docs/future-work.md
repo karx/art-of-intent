@@ -15,15 +15,19 @@ para: Pipeline
 
 Sizes: S = under a day, M = a few days, L = needs its own pipeline doc. H numbers refer to [Hardening & Delight](projects/HARDENING_AND_DELIGHT.md).
 
-## Now — get the built work live
+## Now — finish the launch
+
+Rules, indexes and functions were deployed on 2026-12-03. The frontend ships when the PR merges.
 
 | # | Item | Size | Notes |
 |---|---|---|---|
-| 1 | Merge `kaaro/fix/firestore-rules` into `kaaro/review-fixes` | S | Both edit `firestore.rules`. Re-run `npm run test:rules` after. |
-| 2 | Open the PR, deploy rules, then functions, then merge | S | Merging publishes the frontend via Netlify, so backend first. |
-| 3 | Move probe prompts off pre-deploy `dailyWords` docs | S | Old days still expose them until migrated. |
-| 4 | Set `SERVER_LOG_START_DATE` after one clean day of logs | S | From then on a lost log write can void a real win. |
+| 1 | Fix the Gemini key on `generateDailyWords` | S | It is rejected ("API key not valid") and differs from the working key on `artyGenerateHaiku`. Words still generate; enrichment does not. |
+| 2 | Merge the review-fixes PR | S | Publishes the frontend via Netlify. |
+| 3 | Move probe prompts off older `dailyWords` docs | S | Days enriched before the deploy still expose them. |
+| 4 | Set `SERVER_LOG_START_DATE` a few days after the merge | S | Cached and mobile clients need to update first. A lost log write can then void a real win. |
 | 5 | Leaderboard and wall filter on a server-written verified flag | S | Replaces the dropped `status` filter (plan 0.2). |
+| 5a | Add `functions/.env` or Secret Manager as the one source of function config | M | Each function currently carries its own copy of the variables, which is how the keys drifted. |
+| 5b | Upgrade `firebase-functions`; reconcile 6 indexes that exist only in the project | S | The deploy warned about both. |
 
 ## Next — trust and cost
 

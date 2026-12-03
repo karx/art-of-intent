@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-On `kaaro/review-fixes`; not yet deployed.
+On `kaaro/review-fixes`; backend deployed 2026-12-03, frontend ships on merge.
 
 ### Added
 - Practice mode, result links, daily streak, word hints, haiku wall and the Arty Learns training log.
