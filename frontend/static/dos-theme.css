@@ -2699,6 +2699,7 @@ header::after {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: var(--spacing-sm);
     padding: 0 16px;
     z-index: 999;
     transition: transform 0.3s ease, left 0.2s ease;

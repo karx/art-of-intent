@@ -192,13 +192,6 @@
 		text-transform: uppercase;
 	}
 
-	/* Phones: keep one line; the name gives way first. */
-	@media (max-width: 480px) {
-		.top-bar-name { font-size: 11px; letter-spacing: 1px; }
-		.top-bar-user { max-width: 8ch; }
-		.top-bar-section { display: none; }
-	}
-
 	/* ── Auth in top bar ──────────────────────────────────────────────── */
 	.top-bar-user {
 		min-width: 0;
@@ -247,5 +240,12 @@
 	.top-bar-btn--primary:hover {
 		background: var(--info-color);
 		color: var(--bg-primary);
+	}
+
+	/* Phones: keep one line; the name gives way first. */
+	@media (max-width: 480px) {
+		.top-bar-name { font-size: 11px; letter-spacing: 1px; }
+		.top-bar-user { max-width: 8ch; }
+		.top-bar-section { display: none; }
 	}
 </style>
