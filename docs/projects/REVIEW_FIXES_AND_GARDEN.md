@@ -46,10 +46,14 @@ status: open
 | 0.2 leaderboard filter | **re-scoped** | see decision below |
 | 0.3 server attempt log | code complete; `index.js` wiring has no automated test | `ccc94a2`, `9b415c2` |
 | 0.4 sealed sessions (rules) | code complete, emulator-verified | `d695cdb`, 21/21 rules tests |
-| 0.5, 0.6 game date | not started | |
+| 0.5, 0.6 game date | code complete; checked in a faked-Firebase UI run | `resolveAttemptDay`, `auditSweepDates`, `lib/game-date.ts` |
 | Phases 1–5 | not started | |
 
-Functions suite: 98/98. Rules suite: 21/21 (`npm run test:rules`; run against emulator jar 1.20.2 directly because firebase-tools 14.25.0 failed to download its pinned 1.19.8; not wired into CI). Frontend suite not re-run (no frontend changes).
+Functions suite: 105/105. Frontend: 187/187, svelte-check 0 errors. Rules suite: 21/21 (`npm run test:rules`; run against emulator jar 1.20.2 directly because firebase-tools 14.25.0 failed to download its pinned 1.19.8; not wired into CI). 
+
+**Decision — 0.5.** A live game sends `liveDate` (today or yesterday) so a game crossing midnight keeps its words; `gameDate` still means practice. The audit sweeps two days instead of filtering on `auditedAt`, which clean docs never receive.
+
+**UI review findings (open, add to Phase 2):** unreadable difficulty badges on found words; "MIC MIC" label; three stars at 0 tok/att after a rejected prompt; the wall link after a cross-midnight finish opens the new day; phone top bar wraps.
 
 **Decision — 0.2 re-scoped.** Filtering on `status == 'completed'` adds little because the client writes that field, and it would hide legacy docs with no `status`. Filter instead on a server-written verified flag, after 0.3 is deployed.
 
