@@ -608,7 +608,7 @@ describe('auditSession with a server attempt log', () => {
 
     it('a session that agrees with the server log produces no corrections', () => {
         assert.deepEqual(
-            auditSession(claimedWin(), { serverAttempts: serverLog() }),
+            auditSession(claimedWin(), { serverAttempts: serverLog(), requireServerLog: true }),
             { corrections: null, reasons: [] }
         );
     });
@@ -620,7 +620,7 @@ describe('auditSession with a server attempt log', () => {
             efficiencyScore: 10,
             attemptsData: [{ totalTokens: 5, foundWords: ['moon', 'river', 'stone'] }],
         });
-        const { corrections } = auditSession(forged, { serverAttempts: serverLog() });
+        const { corrections } = auditSession(forged, { serverAttempts: serverLog(), requireServerLog: true });
         assert.equal(corrections.attempts, 3);
         assert.equal(corrections.totalTokens, 300);
         assert.equal(corrections.efficiencyScore, 60);
@@ -629,7 +629,7 @@ describe('auditSession with a server attempt log', () => {
     it('drops matches the server never saw, voiding a forged win', () => {
         const forged = claimedWin();
         const oneMatch = [{ totalTokens: 100, foundWords: ['moon'] }];
-        const { corrections } = auditSession(forged, { serverAttempts: oneMatch });
+        const { corrections } = auditSession(forged, { serverAttempts: oneMatch, requireServerLog: true });
         assert.deepEqual(corrections.matchedWords, ['moon']);
         assert.equal(corrections.isWin, false);
         assert.equal(corrections.result, 'defeat');
@@ -648,14 +648,14 @@ describe('auditSession with a server attempt log', () => {
             ],
         });
         assert.deepEqual(
-            auditSession(withViolation, { serverAttempts: serverLog() }),
+            auditSession(withViolation, { serverAttempts: serverLog(), requireServerLog: true }),
             { corrections: null, reasons: [] }
         );
     });
 
     it('does not trust a cheated session matches from the server log (cheats are client-only)', () => {
         const cheat = claimedWin({ cheated: true, efficiencyScore: null });
-        const { corrections } = auditSession(cheat, { serverAttempts: [] });
+        const { corrections } = auditSession(cheat, { serverAttempts: [], requireServerLog: true });
         assert.equal(corrections, null);
     });
 
@@ -784,3 +784,14 @@ describe('countEvocabilityHits word boundaries', () => {
         assert.equal(countEvocabilityHits(['Rain, at last', 'soft rain.', 'no match'], 'rain'), 2);
     });
 });
+
+    // Rollout safety: a game started before the functions deploy has a partial
+    // log, and the old client crossing midnight logs against the wrong words.
+    it('ignores a partial server log before the cutover', () => {
+        for (const serverAttempts of [[], [{ totalTokens: 100, foundWords: ['stone'] }], [{ totalTokens: 9000, foundWords: [] }]]) {
+            assert.deepEqual(
+                auditSession(claimedWin(), { serverAttempts, requireServerLog: false }),
+                { corrections: null, reasons: [] }
+            );
+        }
+    });
