@@ -38,6 +38,23 @@ status: open
 
 ---
 
+## Progress (2026-12-03, branch `kaaro/review-fixes`, not pushed, nothing deployed)
+
+| Item | State | Evidence |
+|---|---|---|
+| 0.1 audit skip | code complete | `13ebfd1` |
+| 0.2 leaderboard filter | **re-scoped** | see decision below |
+| 0.3 server attempt log | code complete; `index.js` wiring has no automated test | `ccc94a2`, `9b415c2` |
+| 0.4 sealed sessions (rules) | code complete, emulator-verified | `d695cdb`, 21/21 rules tests |
+| 0.5, 0.6 game date | not started | |
+| Phases 1–5 | not started | |
+
+Functions suite: 98/98. Rules suite: 21/21 (`npm run test:rules`; run against emulator jar 1.20.2 directly because firebase-tools 14.25.0 failed to download its pinned 1.19.8; not wired into CI). Frontend suite not re-run (no frontend changes).
+
+**Decision — 0.2 re-scoped.** Filtering on `status == 'completed'` adds little because the client writes that field, and it would hide legacy docs with no `status`. Filter instead on a server-written verified flag, after 0.3 is deployed.
+
+**Switch:** `SERVER_LOG_START_DATE` (functions env) makes the server log mandatory from that date. Leave unset until after the functions deploy. A lost log write after that date can void a legitimate win.
+
 ## Phase 0 — Audit integrity (merge gate)
 
 Goal: a forged or late session cannot sit on the leaderboard unaudited, and a player cannot undo a correction.
