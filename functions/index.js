@@ -32,6 +32,7 @@ import {
     buildEvocabilityInstruction,
     countEvocabilityHits,
 } from './game-logic.js';
+import {mapWords, runEnrichment, pendingSteps} from './nightly.js';
 
 // Initialize Firebase Admin
 initializeApp({
@@ -501,27 +502,16 @@ async function generateDictionaryHaikus(targetWords, dateKey, docRef) {
     const apiKey = process.env.GEMINI_API_KEY;
     const apiUrl = defaultEndpointFor('gemini');
 
-    const dictionaryHaikus = {};
-
-    for (const word of targetWords) {
-        try {
-            const result = await generateDictionaryHaikusForWord(word, apiKey, apiUrl);
-            dictionaryHaikus[word] = {
-                haikus: result.haikus,
-                tokensUsed: result.tokensUsed,
-                embeddabilityCount: result.embeddabilityCount,
-                generatedAt: FieldValue.serverTimestamp()
-            };
-            logger.info('Dictionary haikus generated for word', {
-                dateKey, word, count: result.haikus.length, wordCount: result.wordCount
-            });
-        } catch (err) {
-            logger.error('Failed to generate dictionary haikus for word', {
-                dateKey, word, error: err.message
-            });
-            // Continue with remaining words
-        }
-    }
+    const dictionaryHaikus = await mapWords(targetWords, async (word) => {
+        const result = await generateDictionaryHaikusForWord(word, apiKey, apiUrl);
+        logger.info('Dictionary haikus generated for word', {dateKey, word, count: result.haikus.length});
+        return {
+            haikus: result.haikus,
+            tokensUsed: result.tokensUsed,
+            embeddabilityCount: result.embeddabilityCount,
+            generatedAt: FieldValue.serverTimestamp()
+        };
+    }, (word, err) => logger.error('Failed to generate dictionary haikus for word', {dateKey, word, error: err.message}));
 
     if (Object.keys(dictionaryHaikus).length > 0) {
         await docRef.update({ dictionaryHaikus });
@@ -704,29 +694,18 @@ async function generateEvocabilityForWord(word, category, apiKey, apiUrl) {
  * @returns {Record<string, { haikus, tokensUsed, evocabilityCount, category }>}
  */
 async function generateEvocabilityProbes(targetWords, categories, dateKey, docRef, apiKey, apiUrl) {
-    const evocability = {};
-
-    for (let i = 0; i < targetWords.length; i++) {
-        const word = targetWords[i];
+    const evocability = await mapWords(targetWords, async (word, i) => {
         const category = categories[i] || 'nature';
-        try {
-            const result = await generateEvocabilityForWord(word, category, apiKey, apiUrl);
-            evocability[word] = {
-                haikus: result.haikus,
-                tokensUsed: result.tokensUsed,
-                evocabilityCount: result.evocabilityCount,
-                category: result.category,
-                generatedAt: FieldValue.serverTimestamp(),
-            };
-            logger.info('Evocability probe generated', {
-                dateKey, word, category, evocabilityCount: result.evocabilityCount,
-            });
-        } catch (err) {
-            logger.error('Evocability probe failed for word (non-fatal)', {
-                dateKey, word, category, error: err.message,
-            });
-        }
-    }
+        const result = await generateEvocabilityForWord(word, category, apiKey, apiUrl);
+        logger.info('Evocability probe generated', {dateKey, word, category, evocabilityCount: result.evocabilityCount});
+        return {
+            haikus: result.haikus,
+            tokensUsed: result.tokensUsed,
+            evocabilityCount: result.evocabilityCount,
+            category: result.category,
+            generatedAt: FieldValue.serverTimestamp(),
+        };
+    }, (word, err) => logger.error('Evocability probe failed for word (non-fatal)', {dateKey, word, error: err.message}));
 
     if (Object.keys(evocability).length > 0) {
         await docRef.update({ evocability });
@@ -785,46 +764,38 @@ async function generateWordsForDate(dateKey) {
         blacklistWords,
         createdAt: FieldValue.serverTimestamp(),
         version: '1.0',
-        wordPoolVersion: '1.0'
+        wordPoolVersion: '1.0',
+        enrichment: {}
     });
 
     logger.info('Daily words generated successfully', { dateKey, targetWords, blacklistWords, seed });
 
-    const apiKey = process.env.GEMINI_API_KEY;
-    const apiUrl = defaultEndpointFor('gemini');
-
-    // Step 1: dictionary haikus first — embeddability scores feed into evaluation.
-    let dictionaryHaikus = {};
-    try {
-        dictionaryHaikus = await generateDictionaryHaikus(targetWords, dateKey, docRef);
-        logger.info('Dictionary haikus stored', { dateKey });
-    } catch (e) {
-        logger.error('Dictionary haiku generation failed (non-fatal)', { error: e.message });
-    }
-
-    // Step 2: evocability probes (3 API calls) — category haikus without the word.
-    // True-difficulty signal deferred from v2 design; non-fatal like dictionary haikus.
-    let evocability = {};
-    try {
-        evocability = await generateEvocabilityProbes(
-            targetWords, selectedCategories, dateKey, docRef, apiKey, apiUrl
-        );
-        logger.info('Evocability probes stored', { dateKey, words: Object.keys(evocability) });
-    } catch (e) {
-        logger.error('Evocability probes failed (non-fatal)', { error: e.message });
-    }
-
-    // Step 3: zero-shot + one-shot probes (4 API calls). Budget: 3 + 3 + 4 = 10/night.
-    try {
-        await runAIEvaluation(
-            targetWords, blacklistWords, dateKey, docRef, apiKey, apiUrl,
-            dictionaryHaikus, evocability
-        );
-    } catch (e) {
-        logger.error('AI evaluation failed (non-fatal)', { error: e.message });
-    }
+    await enrichDay(dateKey, {targetWords, targetCategories: selectedCategories, blacklistWords, enrichment: {}});
 
     return { dateKey, targetWords, blacklistWords };
+}
+
+/** Run (or finish) a day's enrichment. Never rewrites the chosen words. */
+async function enrichDay(dateKey, data) {
+    const docRef = db.collection('dailyWords').doc(dateKey);
+    const apiKey = process.env.GEMINI_API_KEY;
+    const apiUrl = defaultEndpointFor('gemini');
+    const {targetWords, targetCategories = [], blacklistWords} = data;
+
+    await runEnrichment({
+        doc: data,
+        runners: {
+            dictionary: () => generateDictionaryHaikus(targetWords, dateKey, docRef),
+            evocability: () => generateEvocabilityProbes(targetWords, targetCategories, dateKey, docRef, apiKey, apiUrl),
+            evaluation: async ({dictionaryHaikus, evocability}) => {
+                await runAIEvaluation(targetWords, blacklistWords, dateKey, docRef, apiKey, apiUrl, dictionaryHaikus, evocability);
+                return true;
+            },
+        },
+        mark: (step, status) => docRef.update({[`enrichment.${step}`]: status}),
+        // Error severity with a stack so GCP Error Reporting groups and alerts on it.
+        report: (step, err) => logger.error(`nightly_enrichment_failed: ${step}`, {dateKey, step, error: err.message, stack: err.stack}),
+    });
 }
 
 /**
@@ -834,21 +805,22 @@ async function generateWordsForDate(dateKey) {
  * to generate consistent target and blacklist words for all users.
  */
 export const generateDailyWords = onSchedule({
-    schedule: '0 0 * * *',
+    // 00:00 creates the day; 01:00 and 02:00 finish anything a run left pending.
+    schedule: '0 0,1,2 * * *',
     timeZone: 'UTC',
     memory: '256MiB',
-    timeoutSeconds: 120
+    timeoutSeconds: 300
 }, async (event) => {
     const dateKey = new Date().toISOString().split('T')[0];
     logger.info('Generating daily words', { dateKey });
 
     const doc = await db.collection('dailyWords').doc(dateKey).get();
-    if (doc.exists) {
-        logger.info('Daily words already exist', { dateKey });
-        return;
-    }
-
     try {
+        if (doc.exists) {
+            if (pendingSteps(doc.data()).length > 0) await enrichDay(dateKey, doc.data());
+            return;
+        }
+
         await generateWordsForDate(dateKey);
     } catch (error) {
         logger.error('Error generating daily words', { error: error.message, stack: error.stack });
