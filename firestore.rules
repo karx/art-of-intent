@@ -30,6 +30,29 @@ service cloud.firestore {
         && data.gameDate is string;
     }
     
+    // Audit stamps belong to the nightly function (admin SDK bypasses rules).
+    function setsNoAuditFields() {
+      return !request.resource.data.keys().hasAny(['scoreAudited', 'auditedAt']);
+    }
+
+    function changesNoAuditFields() {
+      return !request.resource.data.diff(resource.data).affectedKeys()
+        .hasAny(['scoreAudited', 'auditedAt']);
+    }
+
+    // A session is sealed once finished or once the audit has touched it.
+    function isSealed(data) {
+      return data.get('status', '') == 'completed' || data.get('scoreAudited', false) == true;
+    }
+
+    function keepsScoredFields() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+        'status', 'result', 'isWin', 'cheated', 'attempts', 'totalTokens',
+        'efficiencyScore', 'matchedWords', 'matchedWordsCount', 'attemptsData',
+        'targetWords', 'gameDate', 'userId'
+      ]);
+    }
+
     // Users collection
     match /users/{userId} {
       // Allow reading any user profile (for leaderboards and stats)
@@ -58,13 +81,16 @@ service cloud.firestore {
       // Users can create their own sessions
       allow create: if isAuthenticated()
         && isValidSession(request.resource.data)
-        && request.resource.data.userId == request.auth.uid;
+        && request.resource.data.userId == request.auth.uid
+        && setsNoAuditFields();
       
       // Users can update their own sessions
       // Allow update if: user is authenticated AND (existing doc has no userId OR userId matches)
       allow update: if isAuthenticated()
         && (!resource.data.keys().hasAny(['userId']) || resource.data.userId == request.auth.uid)
-        && request.resource.data.userId == request.auth.uid;
+        && request.resource.data.userId == request.auth.uid
+        && changesNoAuditFields()
+        && (!isSealed(resource.data) || keepsScoredFields());
       
       // No deletes allowed
       allow delete: if false;
