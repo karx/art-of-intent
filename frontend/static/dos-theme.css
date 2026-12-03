@@ -13,8 +13,8 @@
     /* Base neutrals — no green hue in backgrounds or text */
     --sol-base03: #111111;   /* main bg                              */
     --sol-base02: #1c1c1c;   /* panel / sidebar bg                   */
-    --sol-base01: #6b6b6b;   /* dim text, placeholders   — 3.3:1 (large/UI ✓) */
-    --sol-base00: #8c8c8c;   /* medium secondary text    — 5.2:1 AA ✓ */
+    --sol-base01: #8a8a8a;   /* dim text, placeholders   — AA on both grounds */
+    --sol-base00: #a0a0a0;   /* medium secondary text */
     --sol-base0:  #b8b8b8;   /* body text                — 8.9:1 AAA ✓ */
     --sol-base1:  #d8d8d8;   /* bright text / headings   — 12.2:1 AAA ✓ */
     --sol-base2:  #eeeeee;   /* light inverted bg */
@@ -44,6 +44,16 @@
     --info-color:      var(--sol-cyan);
     --highlight-color: var(--sol-blue);
     
+    /* Register rules (after kaaroTaken): ink and ground are named, so a filled
+       chip or badge never relies on inherited colour. Contrast is tested in
+       src/test/theme.test.ts. */
+    --ink-on-accent:   var(--sol-base03);  /* text on a filled accent */
+    --badge-bg:        var(--sol-base03);  /* ground for small coloured labels */
+    --label-color:     var(--sol-yellow);  /* field names, identifiers */
+    --focus-color:     var(--sol-blue);    /* focused / selected */
+    --fs-label:        11px;               /* smallest text allowed */
+    --tap-min:         44px;               /* touch target on small screens */
+
     /* Spacing */
     --spacing-xs: 4px;
     --spacing-sm: 8px;
@@ -1349,6 +1359,23 @@ header::after {
 }
 
 /* ============================================
+   FOCUS AND TOUCH
+   ============================================ */
+:where(a, button, input, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--focus-color);
+    outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+    .voice-btn,
+    .submit-btn,
+    .btn-primary,
+    .btn-secondary {
+        min-height: var(--tap-min);
+    }
+}
+
+/* ============================================
    BUTTONS
    ============================================ */
 .voice-btn,
@@ -1366,7 +1393,7 @@ header::after {
 }
 
 .voice-btn::before {
-    content: '[ MIC ';
+    content: '[ ';
 }
 
 .voice-btn::after {
@@ -2672,6 +2699,7 @@ header::after {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: var(--spacing-sm);
     padding: 0 16px;
     z-index: 999;
     transition: transform 0.3s ease, left 0.2s ease;

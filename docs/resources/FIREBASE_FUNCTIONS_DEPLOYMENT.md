@@ -1,3 +1,14 @@
+---
+published: false
+title: "Firebase Functions Deployment Guide"
+tags: [skillsurface]
+description: "Firebase Functions Deployment Guide. Frontmatter added by the docs garden; content not re-verified."
+date: 2026-04-09
+layer: L2-System
+maturity: EVERGREEN
+para: SkillSurface
+---
+
 # Firebase Functions Deployment Guide
 
 This guide walks through deploying Firebase Cloud Functions for Art of Intent.
@@ -297,6 +308,6 @@ Or revert client-side code to use direct API calls temporarily.
 
 For issues or questions:
 1. Check function logs: `firebase functions:log`
-2. Review [FIREBASE_FUNCTIONS_ARCHITECTURE.md](./FIREBASE_FUNCTIONS_ARCHITECTURE.md)
-3. Test with [test-functions.html](./test-functions.html)
+2. Review [FIREBASE_FUNCTIONS_ARCHITECTURE.md](../areas/FIREBASE_FUNCTIONS_ARCHITECTURE.md)
+3. Test with test-functions.html (`./test-functions.html`, no longer in the repo)
 4. Check Firebase Console for errors

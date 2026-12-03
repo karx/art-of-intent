@@ -1,3 +1,14 @@
+---
+published: false
+title: "OG Image Generation Guide"
+tags: [skillsurface]
+description: "OG Image Generation Guide. Frontmatter added by the docs garden; content not re-verified."
+date: 2025-10-24
+layer: L2-System
+maturity: EVERGREEN
+para: SkillSurface
+---
+
 # OG Image Generation Guide
 
 **Version:** 1.0.0  

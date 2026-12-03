@@ -49,7 +49,7 @@ frontend/          SvelteKit app (the game UI)
     routes/        Pages: +page.svelte (game), leaderboard/, insights/, help/, about/
     lib/           Shared: firebase.ts, api.ts, share-card.ts, stores/, scoring.ts, sound.ts
   static/          PWA assets: manifest, favicons, og image, robots.txt, sitemap
-functions/         Firebase Cloud Functions (Node.js 20)
+functions/         Firebase Cloud Functions (Node.js 22)
 docs/              Design docs, data model, future work
 scripts/           Admin utilities (manual-deploy-words.cjs, repo-scan.js)
 android/           Capacitor Android project
@@ -66,7 +66,7 @@ generate-icons.{html,cjs}     Icon generator utility
 
 - **Netlify** — primary hosting, serves `frontend/build` (SvelteKit static adapter)
 - **Firebase Hosting** — alternative hosting, also serves `frontend/build`
-- **Firebase Cloud Functions v2** (Node.js 20, `us-central1`) — `functions/` directory
+- **Firebase Cloud Functions v2** (Node.js 22, `us-central1`) — `functions/` directory
 - **Firestore** — database ID `alpha` (non-default; must be set explicitly in all queries)
 - **Firebase Auth** — anonymous + Google OAuth
 - **Capacitor** — wraps `frontend/build` into Android APK and iOS app
@@ -80,7 +80,11 @@ generate-icons.{html,cjs}     Icon generator utility
 4. Calls Gemini API (or user's BYOM provider via `userSettings`)
 5. Maps errors to typed `HttpsError` codes with structured `details`
 
-**`generateDailyWords`** (Scheduled, daily midnight UTC) — Generates today's 3 target words + 5–7 blacklist words using a date-seeded deterministic RNG. Stores to `dailyWords/{YYYY-MM-DD}`.
+**`generateDailyWords`** (Scheduled, 00:00 UTC with 01:00/02:00 retries) — Generates today's 3 target words + 5–7 blacklist words using a date-seeded deterministic RNG. Stores to `dailyWords/{YYYY-MM-DD}`.
+
+**`getTrainingLog`** (HTTPS Callable) — returns a day's probe prompts after game over.
+
+**`auditDailySessions`** (Scheduled, 00:30 UTC) — recomputes recent sessions against the server attempt log.
 
 **`saveUserSettings`** (HTTPS Callable) — Encrypts and stores a player's BYOM API key in `userSettings/{uid}`.
 
@@ -119,6 +123,8 @@ See `docs/data-model.md` for the full field inventory.
 | `sessionEvents/{sessionId}` | Frontend (logEvent) | Auth write |
 | `users/{userId}` | Frontend on sign-in | Owner write, public read |
 | `userSettings/{userId}` | Cloud Function | Owner read/write only |
+| `sessionAttempts/{sessionId}` | Cloud Function | No client access |
+| `dailyReveals/{YYYY-MM-DD}` | Cloud Function | No client access |
 
 All Firestore calls must specify database ID `alpha` — handled by `frontend/src/lib/firebase.ts`.
 
@@ -143,9 +149,9 @@ Theming is done via CSS variables defined in `frontend/src/app.css` (or imported
 
 ## Pending Work
 
-See `docs/future-work.md` for scoped, ready-to-implement items. The two highest-priority items are:
-1. **Result URL** — encode score in `#r=<base64>` hash for shareable read-only result links
-2. **Streak counter** — day-over-day retention feature
+See `docs/future-work.md` (the wishlist) and `docs/projects/REVIEW_FIXES_AND_GARDEN.md` (current plan). Highest priority: deploy the review-fixes branch (rules, then functions, then merge), then the per-player rate limit with App Check.
+
+Gates before committing: `cd functions && npm test` (`npm run test:rules` for rules), `cd frontend && npm run check && npm test`, `node scripts/docs-lint.mjs`.
 
 ---
 
@@ -196,4 +202,4 @@ para: ""                 # Pipeline | Area | SkillSurface | Crystallized
 - Do not create docs without frontmatter
 - Do not write docs that only say what the code says — write **why**
 - Do not let a pipeline close without a crystallization note
-- Do not leave `FIREBASE_ARCHITECTURE.md` or `SECURITY_FLOW.md` as authoritative — both are marked STALE
+- Do not treat anything under `docs/archives/` or `crystallized/FIREBASE_ARCHITECTURE_LEGACY.md` as current

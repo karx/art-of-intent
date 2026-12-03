@@ -1,3 +1,14 @@
+---
+published: false
+title: "Icon System - Art of Intent"
+tags: [skillsurface]
+description: "Icon System - Art of Intent. Frontmatter added by the docs garden; content not re-verified."
+date: 2025-10-24
+layer: L2-System
+maturity: EVERGREEN
+para: SkillSurface
+---
+
 # Icon System - Art of Intent
 
 ## Overview

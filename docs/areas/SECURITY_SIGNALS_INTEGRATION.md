@@ -1,3 +1,14 @@
+---
+published: false
+title: "Security Signals Integration with Trail Stats"
+tags: [area]
+description: "Security Signals Integration with Trail Stats. Frontmatter added by the docs garden; content not re-verified."
+date: 2026-04-09
+layer: L2-System
+maturity: EVERGREEN
+para: Area
+---
+
 # Security Signals Integration with Trail Stats
 
 ## Overview

@@ -1,3 +1,14 @@
+---
+published: false
+title: "Feedback System - Maintainer Guide"
+tags: [area]
+description: "Feedback System - Maintainer Guide. Frontmatter added by the docs garden; content not re-verified."
+date: 2026-04-09
+layer: L2-System
+maturity: EVERGREEN
+para: Area
+---
+
 # Feedback System - Maintainer Guide
 
 ## Overview

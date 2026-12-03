@@ -1,3 +1,14 @@
+---
+published: false
+title: "Open Graph Implementation"
+tags: [skillsurface]
+description: "Open Graph Implementation. Frontmatter added by the docs garden; content not re-verified."
+date: 2025-10-24
+layer: L2-System
+maturity: EVERGREEN
+para: SkillSurface
+---
+
 # Open Graph Implementation
 
 ## Overview
@@ -264,7 +275,7 @@ The `site.webmanifest` file provides metadata for Progressive Web App installati
    - Post on LinkedIn (test)
    - Paste in Discord/Slack
 
-See [OPENGRAPH_TESTING.md](./OPENGRAPH_TESTING.md) for complete testing guide.
+See [OPENGRAPH_TESTING.md](../archives/share-card/OPENGRAPH_TESTING.md) for complete testing guide.
 
 ---
 

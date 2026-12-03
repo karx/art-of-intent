@@ -1,3 +1,14 @@
+---
+published: false
+title: "XSS Protection Test Instructions (DOMPurify)"
+tags: [skillsurface]
+description: "XSS Protection Test Instructions (DOMPurify). Frontmatter added by the docs garden; content not re-verified."
+date: 2026-04-09
+layer: L2-System
+maturity: SEED
+para: SkillSurface
+---
+
 # XSS Protection Test Instructions (DOMPurify)
 
 ## Automated Test

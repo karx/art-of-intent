@@ -122,8 +122,9 @@ export function promptHitsBlacklist(prompt, blacklistWords) {
  * @param {{ wordsMatched: string[] }} zeroShot
  * @param {{ allMatched: string[] }} oneShot - cumulative across both probes
  * @param {Record<string, { embeddabilityCount?: number }> | null} dictionaryHaikus
+ * @param {Record<string, { evocabilityCount?: number }> | null} [evocability]
  */
-export function deriveWordDifficulty(targetWords, zeroShot, oneShot, dictionaryHaikus) {
+export function deriveWordDifficulty(targetWords, zeroShot, oneShot, dictionaryHaikus, evocability = null) {
     return Object.fromEntries(targetWords.map(word => {
         const matchedZeroShot = zeroShot.wordsMatched.includes(word);
         const matchedOneShot  = oneShot.allMatched.includes(word);
@@ -134,8 +135,47 @@ export function deriveWordDifficulty(targetWords, zeroShot, oneShot, dictionaryH
             ? dictEntry.embeddabilityCount / 10
             : null;
 
-        return [word, { difficulty, matchedZeroShot, matchedOneShot, embeddabilityScore }];
+        const evoEntry = evocability?.[word];
+        const evocabilityScore = evoEntry?.evocabilityCount != null
+            ? evoEntry.evocabilityCount / 10
+            : null;
+
+        return [word, { difficulty, matchedZeroShot, matchedOneShot, embeddabilityScore, evocabilityScore }];
     }));
+}
+
+/**
+ * System instruction for the evocability probe: haikus about a category
+ * without naming the target word. Accidental inclusions measure how tightly
+ * the word is bound to its category (true difficulty signal for players).
+ *
+ * @param {string} word
+ * @param {string} category
+ */
+export function buildEvocabilityInstruction(word, category) {
+    return `You are a haiku poet. Write exactly 10 different haikus about the theme of "${category}".
+Do NOT use the word "${word}" in any haiku.
+Each haiku must follow the strict 5-7-5 syllable pattern.
+Each haiku should explore a different scene within that theme.
+Output ONLY the haikus, separated by the delimiter "---" on its own line.
+No numbering, no titles, no commentary.`;
+}
+
+/**
+ * Count how many haikus accidentally include the target word despite the ban.
+ * Higher count → higher evocability (word leaks into category-themed writing).
+ *
+ * @param {string[]} haikus
+ * @param {string} word
+ * @returns {number}
+ */
+export function countEvocabilityHits(haikus, word) {
+    if (!Array.isArray(haikus) || !word) return 0;
+    // Whole word only: "rainbow" does not leak "rain". Gameplay matching is
+    // deliberately left as substring.
+    const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const whole = new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'iu');
+    return haikus.filter((h) => whole.test(String(h))).length;
 }
 
 /**
@@ -185,4 +225,248 @@ export function mapProviderError(httpStatus, { providerMessage = '', provider = 
                 message: `Unexpected error from AI service (${httpStatus || 'network'}). Please try again.`
             };
     }
+}
+
+/**
+ * Practice mode — validate a client-requested archive date.
+ * Must be a real YYYY-MM-DD calendar date strictly before todayKey (UTC).
+ * The client only ever picks *which* past day to replay; the words and
+ * system prompt still come from Firestore server-side.
+ */
+export function isValidArchiveDate(dateKey, todayKey) {
+    if (typeof dateKey !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return false;
+    const [y, m, d] = dateKey.split('-').map(Number);
+    const parsed = new Date(Date.UTC(y, m - 1, d));
+    const roundTrips = parsed.getUTCFullYear() === y
+        && parsed.getUTCMonth() === m - 1
+        && parsed.getUTCDate() === d;
+    return roundTrips && dateKey < todayKey;
+}
+
+/**
+ * Decide which day's words an attempt uses and whether it is logged.
+ * `gameDate` is practice (past archive day, never logged). `liveDate` is a
+ * ranked game that may have crossed midnight, so today or yesterday only.
+ * Neither means today (older clients).
+ *
+ * @returns {{ dateKey: string, record: boolean } | { error: string }}
+ */
+export function resolveAttemptDay({ gameDate, liveDate, todayKey }) {
+    if (gameDate !== undefined && liveDate !== undefined) {
+        return { error: 'Send either gameDate or liveDate, not both' };
+    }
+    if (gameDate !== undefined) {
+        return isValidArchiveDate(gameDate, todayKey)
+            ? { dateKey: gameDate, record: false }
+            : { error: 'gameDate must be a past date in YYYY-MM-DD format' };
+    }
+    if (liveDate !== undefined) {
+        const yesterday = shiftDateKey(todayKey, -1);
+        return liveDate === todayKey || liveDate === yesterday
+            ? { dateKey: liveDate, record: true }
+            : { error: 'liveDate must be today or yesterday (UTC)' };
+    }
+    return { dateKey: todayKey, record: true };
+}
+
+function shiftDateKey(dateKey, days) {
+    const [y, m, d] = dateKey.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + days)).toISOString().split('T')[0];
+}
+
+/**
+ * Days the nightly audit sweeps: yesterday, plus the day before to catch games
+ * finished after the previous sweep. Auditing a clean doc writes nothing.
+ */
+export function auditSweepDates(now) {
+    const todayKey = now.toISOString().split('T')[0];
+    return [shiftDateKey(todayKey, -1), shiftDateKey(todayKey, -2)];
+}
+
+/**
+ * Split an AI evaluation into what may sit on the public dailyWords doc and
+ * what would solve the puzzle (the probe prompts and replies). Public fields
+ * are an allowlist, so a new probe field stays private by default.
+ */
+export function splitAiEvaluation(evaluation) {
+    const publicPart = {};
+    for (const key of ['model', 'generatedAt', 'wordDifficulty', 'summary']) {
+        if (evaluation[key] !== undefined) publicPart[key] = evaluation[key];
+    }
+    return { publicPart, reveal: { zeroShot: evaluation.zeroShot, oneShot: evaluation.oneShot } };
+}
+
+/**
+ * May this caller see a day's probes? Today and yesterday can still be ranked
+ * (a game may cross midnight), so they require the caller's own completed
+ * session for that day. Older days are open: their puzzle is over.
+ */
+export function canRevealTrainingLog({ date, todayKey, uid, session }) {
+    if (!isValidArchiveDate(date, todayKey) && date !== todayKey) return false;
+    if (date < shiftDateKey(todayKey, -1)) return true;
+    return !!session
+        && session.userId === uid
+        && session.gameDate === date
+        && session.status === 'completed';
+}
+
+/**
+ * Leaderboard efficiency score. Lower is better.
+ * Only victories score; losses and cheat runs are null.
+ * Server-side copy of frontend/src/lib/scoring.ts — authoritative for audit.
+ *
+ * @param {{ won: boolean, cheated: boolean, attempts: number, totalTokens: number }} input
+ * @returns {number | null}
+ */
+export function computeEfficiencyScore({ won, cheated, attempts, totalTokens }) {
+    if (!won || cheated) return null;
+    return attempts * 10 + Math.floor(totalTokens / 10);
+}
+
+/**
+ * Build the server-side record of one attempt. Mirrors the client match rule
+ * (case-insensitive substring on Arty's reply) so the audit can compare like
+ * with like. totalTokens is userPromptTokens + outputTokens, the player-score
+ * basis the client uses.
+ *
+ * @param {{ responseText: string, targetWords: string[], userPromptTokens?: number,
+ *           outputTokens?: number, ts: number }} input
+ */
+export function buildAttemptRecord({ responseText, targetWords, userPromptTokens, outputTokens, ts }) {
+    const text = String(responseText ?? '');
+    const lower = text.toLowerCase();
+    const promptTokens = Number(userPromptTokens) || 0;
+    const outTokens = Number(outputTokens) || 0;
+    return {
+        ts,
+        userPromptTokens: promptTokens,
+        outputTokens: outTokens,
+        totalTokens: promptTokens + outTokens,
+        foundWords: (Array.isArray(targetWords) ? targetWords : [])
+            .filter((w) => lower.includes(String(w).toLowerCase())),
+        response: text.slice(0, 500),
+    };
+}
+
+/**
+ * Recompute authoritative session fields from attemptsData alone —
+ * attempts, totalTokens, matchedWords/matchedWordsCount, isWin, result, and
+ * efficiencyScore are all re-derived from attemptsData[].foundWords rather
+ * than trusted from the client-written top-level fields, so a forged
+ * matchedWords/isWin combo can't slip through with self-consistent totals.
+ * Returns { corrections, reasons }. corrections is null when nothing to fix
+ * (caller should skip the write). When present, corrections always includes
+ * scoreAudited: true so the UI/leaderboard can tell an audited doc from a
+ * client-written one.
+ *
+ * Server attempt log (Phase 0.3): once `requireServerLog` is set (sessions from
+ * the cutover date), the log is the floor for attempts/totalTokens and the only
+ * authority for matched words on non-cheated sessions. Before that it is ignored:
+ * a game in flight during rollout has only a partial log. Client-only attempts (blacklist violations cost 0
+ * tokens and never reach the callable) sit on top of the server count.
+ * After the cutover a missing log means "no evidence", so a claimed win is voided. Cheat runs are client-only
+ * by nature and are never scored, so the log does not apply to them.
+ *
+ * @param {object | null} sessionDoc - raw Firestore session document data
+ * @param {{ serverAttempts?: object[] | null, requireServerLog?: boolean }} [opts]
+ * @returns {{ corrections: object | null, reasons: string[] }}
+ */
+export function auditSession(sessionDoc, { serverAttempts = null, requireServerLog = false } = {}) {
+    if (!sessionDoc) {
+        return { corrections: null, reasons: [] };
+    }
+
+    // A doc with no attemptsData is not "unauditable", it is evidence-free: treat
+    // it as zero attempts so any victory/score it claims is voided. A genuine
+    // in-progress doc claims nothing ranked, so it passes through untouched;
+    // one that claims a win or a score is a forgery and falls through to the
+    // recompute below (review R1: the audit must not be skipped by one field).
+    const claimsRanked =
+        sessionDoc.isWin === true ||
+        sessionDoc.result === 'victory' ||
+        typeof sessionDoc.efficiencyScore === 'number';
+    if (sessionDoc.status === 'in_progress') {
+        if (!claimsRanked) return { corrections: null, reasons: [] };
+        // An unfinished game cannot hold a ranked result, whatever attemptsData
+        // says. Void only the ranked fields; progress counters stay as written.
+        return {
+            corrections: { isWin: false, result: 'defeat', efficiencyScore: null, scoreAudited: true },
+            reasons: ['isWin', 'result', 'efficiencyScore'],
+        };
+    }
+
+    const attemptsData = Array.isArray(sessionDoc.attemptsData) ? sessionDoc.attemptsData : [];
+    const cheated = !!sessionDoc.cheated;
+    const useServerLog = requireServerLog && !cheated;
+    const serverLog = Array.isArray(serverAttempts) ? serverAttempts : [];
+
+    const sumTokens = (list) => list.reduce((sum, a) => sum + (Number(a?.totalTokens) || 0), 0);
+    const expectedAttempts = useServerLog
+        ? Math.max(attemptsData.length, serverLog.length)
+        : attemptsData.length;
+    const expectedTotalTokens = useServerLog
+        ? Math.max(sumTokens(attemptsData), sumTokens(serverLog))
+        : sumTokens(attemptsData);
+
+    const targetWords = Array.isArray(sessionDoc.targetWords) ? sessionDoc.targetWords : [];
+
+    // Derive matched words from attemptsData[].foundWords — the client-written
+    // top-level matchedWords field is not trustworthy on its own (it's what a
+    // forged session would tamper with alongside attempts/totalTokens).
+    // A blacklist violation on an attempt doesn't erase a real word match, so
+    // every attempt counts here regardless of isViolation.
+    const foundSource = useServerLog ? serverLog : attemptsData;
+    const foundInAttempts = new Set(
+        foundSource.flatMap((a) => (Array.isArray(a?.foundWords) ? a.foundWords : []))
+    );
+    const expectedMatchedWords = targetWords.filter((w) => foundInAttempts.has(w));
+    const expectedIsWin = targetWords.length > 0 && expectedMatchedWords.length === targetWords.length;
+    const expectedResult = expectedIsWin ? 'victory' : 'defeat';
+
+    const expectedScore = computeEfficiencyScore({
+        won: expectedIsWin,
+        cheated,
+        attempts: expectedAttempts,
+        totalTokens: expectedTotalTokens,
+    });
+
+    const corrections = {};
+    const reasons = [];
+
+    if (sessionDoc.attempts !== expectedAttempts) {
+        corrections.attempts = expectedAttempts;
+        reasons.push('attempts');
+    }
+    if (sessionDoc.totalTokens !== expectedTotalTokens) {
+        corrections.totalTokens = expectedTotalTokens;
+        reasons.push('totalTokens');
+    }
+    const currentMatchedWords = Array.isArray(sessionDoc.matchedWords) ? sessionDoc.matchedWords : [];
+    const matchedWordsDiffer =
+        currentMatchedWords.length !== expectedMatchedWords.length ||
+        !expectedMatchedWords.every((w) => currentMatchedWords.includes(w));
+    if (matchedWordsDiffer) {
+        corrections.matchedWords = expectedMatchedWords;
+        corrections.matchedWordsCount = expectedMatchedWords.length;
+        reasons.push('matchedWords');
+    }
+    if (sessionDoc.isWin !== expectedIsWin) {
+        corrections.isWin = expectedIsWin;
+        reasons.push('isWin');
+    }
+    if (sessionDoc.result !== expectedResult) {
+        corrections.result = expectedResult;
+        reasons.push('result');
+    }
+    if (sessionDoc.efficiencyScore !== expectedScore) {
+        corrections.efficiencyScore = expectedScore;
+        reasons.push('efficiencyScore');
+    }
+
+    if (reasons.length === 0) {
+        return { corrections: null, reasons: [] };
+    }
+
+    corrections.scoreAudited = true;
+    return { corrections, reasons };
 }

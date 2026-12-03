@@ -1,3 +1,14 @@
+---
+published: false
+title: "Deployment Instructions for Firebase Functions"
+tags: [skillsurface]
+description: "Deployment Instructions for Firebase Functions. Frontmatter added by the docs garden; content not re-verified."
+date: 2026-04-09
+layer: L2-System
+maturity: BUDDING
+para: SkillSurface
+---
+
 # Deployment Instructions for Firebase Functions
 
 ## Prerequisites

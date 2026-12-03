@@ -1,3 +1,14 @@
+---
+published: false
+title: "Trail Stats Design Specification"
+tags: [area]
+description: "Trail Stats Design Specification. Frontmatter added by the docs garden; content not re-verified."
+date: 2026-04-09
+layer: L2-System
+maturity: EVERGREEN
+para: Area
+---
+
 # Trail Stats Design Specification
 
 ## Overview

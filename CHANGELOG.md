@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+On `kaaro/review-fixes`; backend deployed 2026-12-03, frontend ships on merge.
+
+### Added
+- Practice mode, result links, daily streak, word hints, haiku wall and the Arty Learns training log.
+- Server attempt log, nightly score audit, resumable nightly generation.
+- Docs lint.
+
+### Changed
+- Brighter dim text, readable difficulty badges, one focus colour, 44px phone buttons.
+- Arty's probe prompts are shown only after the game ends.
+
+### Fixed
+- Games that cross midnight keep their own words, date and streak.
+- Tampered result links are rejected; finished scores cannot be rewritten.
+
 ## [1.2.2-alpha] - 2026-04-05
 
 ### Changed — Cheat-code matching algorithm rewrite + unit tests

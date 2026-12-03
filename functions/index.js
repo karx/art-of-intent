@@ -6,6 +6,7 @@
  * - saveUserSettings:    Encrypt + store user's AI provider settings (callable).
  * - generateDailyWords:  Generate daily target/blacklist words (scheduled).
  * - forceUpdateDailyWords: Admin-only regeneration (callable).
+ * - auditDailySessions:  Nightly recompute of session scores (scheduled).
  */
 
 import {onCall, HttpsError} from 'firebase-functions/v2/https';
@@ -22,7 +23,16 @@ import {
     promptHitsBlacklist,
     deriveWordDifficulty,
     mapProviderError,
+    resolveAttemptDay,
+    auditSweepDates,
+    splitAiEvaluation,
+    canRevealTrainingLog,
+    auditSession,
+    buildAttemptRecord,
+    buildEvocabilityInstruction,
+    countEvocabilityHits,
 } from './game-logic.js';
+import {mapWords, runEnrichment, pendingSteps} from './nightly.js';
 
 // Initialize Firebase Admin
 initializeApp({
@@ -190,13 +200,46 @@ export const saveUserSettings = onCall({
  * System prompt is built server-side from Firestore daily words —
  * the client cannot influence or inject the system instruction.
  */
+/**
+ * Append one attempt to sessionAttempts/{sessionId}. The doc is bound to the
+ * first uid that writes it, so a caller cannot pad or poison another player's
+ * log by guessing their sessionId. Failure is logged, never thrown: a logging
+ * hiccup must not cost the player their haiku. Known trade-off: a lost write
+ * leaves a gap in the log. With SERVER_LOG_START_DATE set, that gap can void a
+ * legitimate win, so the write is retried once, and the setting stays opt-in.
+ */
+async function recordServerAttempt({ sessionId, uid, dateKey, record }) {
+    const ref = db.collection('sessionAttempts').doc(sessionId);
+    for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+        await db.runTransaction(async (tx) => {
+            const snap = await tx.get(ref);
+            if (snap.exists && snap.data().userId !== uid) {
+                logger.warn('sessionAttempts_owner_mismatch', { sessionId, uid });
+                return;
+            }
+            const attempts = snap.exists ? (snap.data().attempts ?? []) : [];
+            tx.set(ref, {
+                userId: uid,
+                gameDate: dateKey,
+                attempts: [...attempts, record],
+                updatedAt: FieldValue.serverTimestamp(),
+            });
+        });
+        return;
+    } catch (err) {
+        logger.error('sessionAttempts_write_failed', { sessionId, uid, attempt, error: err.message });
+    }
+    }
+}
+
 export const artyGenerateHaiku = onCall({
     maxInstances: 10,
     timeoutSeconds: 30,
     memory: '256MiB',
     cors: true
 }, async (request) => {
-    const {userPrompt, sessionId} = request.data;
+    const {userPrompt, sessionId, gameDate, liveDate} = request.data;
 
     // Validate authentication
     if (!request.auth) {
@@ -212,9 +255,17 @@ export const artyGenerateHaiku = onCall({
         throw new HttpsError('invalid-argument', 'userPrompt must be 500 characters or less');
     }
 
+    // The client only selects which day (practice archive, or a live game that
+    // crossed midnight) — words and system prompt still load server-side below.
+    const todayKey = new Date().toISOString().split('T')[0];
+    const day = resolveAttemptDay({gameDate, liveDate, todayKey});
+    if (day.error) {
+        throw new HttpsError('invalid-argument', day.error);
+    }
+
     try {
-        // ── Load today's daily words from Firestore (server-side, tamper-proof) ──
-        const dateKey = new Date().toISOString().split('T')[0];
+        // ── Load the day's words from Firestore (server-side, tamper-proof) ──
+        const {dateKey} = day;
         const dailyDoc = await db.collection('dailyWords').doc(dateKey).get();
         if (!dailyDoc.exists) {
             logger.error('Daily words not found for date', {dateKey});
@@ -346,6 +397,24 @@ export const artyGenerateHaiku = onCall({
             totalTokenCount:      gatewayResult.inputTokens + gatewayResult.outputTokens,
         };
 
+        // Server-side attempt log (Phase 0.3): the client cannot write this
+        // collection, so the nightly audit can verify tokens and matches
+        // against it. Practice replays (gameDate set) have no session footprint.
+        if (day.record && typeof sessionId === 'string' && sessionId.length > 0 && sessionId.length <= 128) {
+            await recordServerAttempt({
+                sessionId,
+                uid: request.auth.uid,
+                dateKey,
+                record: buildAttemptRecord({
+                    responseText,
+                    targetWords,
+                    userPromptTokens,
+                    outputTokens: gatewayResult.outputTokens,
+                    ts: Date.now(),
+                }),
+            });
+        }
+
         return {
             success: true,
             data: {
@@ -433,27 +502,16 @@ async function generateDictionaryHaikus(targetWords, dateKey, docRef) {
     const apiKey = process.env.GEMINI_API_KEY;
     const apiUrl = defaultEndpointFor('gemini');
 
-    const dictionaryHaikus = {};
-
-    for (const word of targetWords) {
-        try {
-            const result = await generateDictionaryHaikusForWord(word, apiKey, apiUrl);
-            dictionaryHaikus[word] = {
-                haikus: result.haikus,
-                tokensUsed: result.tokensUsed,
-                embeddabilityCount: result.embeddabilityCount,
-                generatedAt: FieldValue.serverTimestamp()
-            };
-            logger.info('Dictionary haikus generated for word', {
-                dateKey, word, count: result.haikus.length, wordCount: result.wordCount
-            });
-        } catch (err) {
-            logger.error('Failed to generate dictionary haikus for word', {
-                dateKey, word, error: err.message
-            });
-            // Continue with remaining words
-        }
-    }
+    const dictionaryHaikus = await mapWords(targetWords, async (word) => {
+        const result = await generateDictionaryHaikusForWord(word, apiKey, apiUrl);
+        logger.info('Dictionary haikus generated for word', {dateKey, word, count: result.haikus.length});
+        return {
+            haikus: result.haikus,
+            tokensUsed: result.tokensUsed,
+            embeddabilityCount: result.embeddabilityCount,
+            generatedAt: FieldValue.serverTimestamp()
+        };
+    }, (word, err) => logger.error('Failed to generate dictionary haikus for word', {dateKey, word, error: err.message}));
 
     if (Object.keys(dictionaryHaikus).length > 0) {
         await docRef.update({ dictionaryHaikus });
@@ -557,8 +615,9 @@ Write a new prompt targeting the missing words. The same rules apply — be indi
  * and write aiEvaluation to Firestore. Non-fatal — errors caught by caller.
  *
  * @param {Object} dictionaryHaikus - already-generated dict data for embeddability scores
+ * @param {Object|null} [evocability] - per-word evocability probe results
  */
-async function runAIEvaluation(targetWords, blacklistWords, dateKey, docRef, apiKey, apiUrl, dictionaryHaikus) {
+async function runAIEvaluation(targetWords, blacklistWords, dateKey, docRef, apiKey, apiUrl, dictionaryHaikus, evocability = null) {
     const gameSystem = buildSystemInstruction(targetWords, blacklistWords);
     const model = (apiUrl.match(/models\/([^:]+)/) || [])[1] || 'unknown';
 
@@ -566,7 +625,7 @@ async function runAIEvaluation(targetWords, blacklistWords, dateKey, docRef, api
     const zeroShot = await runZeroShotProbe(targetWords, blacklistWords, gameSystem, apiKey, apiUrl);
     const oneShot  = await runOneShotProbe(targetWords, blacklistWords, gameSystem, zeroShot, apiKey, apiUrl);
 
-    const wordDifficulty = deriveWordDifficulty(targetWords, zeroShot, oneShot, dictionaryHaikus);
+    const wordDifficulty = deriveWordDifficulty(targetWords, zeroShot, oneShot, dictionaryHaikus, evocability);
     const converged = oneShot.allMatched.length === targetWords.length;
     const hardestWord = targetWords.find(w => wordDifficulty[w]?.difficulty === 'high') || null;
 
@@ -586,7 +645,11 @@ async function runAIEvaluation(targetWords, blacklistWords, dateKey, docRef, api
         }
     };
 
-    await docRef.update({ aiEvaluation });
+    // Probes go to a client-inaccessible doc first, so the public doc never
+    // advertises a Training Log that cannot be fetched.
+    const {publicPart, reveal} = splitAiEvaluation(aiEvaluation);
+    await db.collection('dailyReveals').doc(dateKey).set(reveal);
+    await docRef.update({ aiEvaluation: publicPart });
 
     logger.info('AI evaluation stored', {
         dateKey,
@@ -597,6 +660,58 @@ async function runAIEvaluation(targetWords, blacklistWords, dateKey, docRef, api
         converged,
         totalTokens:   aiEvaluation.summary.totalTokens,
     });
+}
+
+/**
+ * Evocability probe for one word: 10 haikus about its category without naming it.
+ * Accidental inclusions (evocabilityCount) are the true-difficulty signal.
+ * 1 API call per word.
+ */
+async function generateEvocabilityForWord(word, category, apiKey, apiUrl) {
+    const systemInstruction = buildEvocabilityInstruction(word, category);
+    const { text, tokensUsed } = await callGemini(
+        systemInstruction,
+        `Write 10 haikus about "${category}". Do not use the word "${word}".`,
+        apiKey,
+        apiUrl
+    );
+
+    const haikus = text
+        .split(/^---$/m)
+        .map((h) => h.trim())
+        .filter((h) => h.length > 0)
+        .slice(0, 10);
+
+    const evocabilityCount = countEvocabilityHits(haikus, word);
+    return { haikus, tokensUsed, evocabilityCount, category };
+}
+
+/**
+ * Run evocability probes for all target words (3 API calls).
+ * Non-fatal per word — continues on individual failures.
+ * Stores `evocability` map on the dailyWords doc.
+ *
+ * @returns {Record<string, { haikus, tokensUsed, evocabilityCount, category }>}
+ */
+async function generateEvocabilityProbes(targetWords, categories, dateKey, docRef, apiKey, apiUrl) {
+    const evocability = await mapWords(targetWords, async (word, i) => {
+        const category = categories[i] || 'nature';
+        const result = await generateEvocabilityForWord(word, category, apiKey, apiUrl);
+        logger.info('Evocability probe generated', {dateKey, word, category, evocabilityCount: result.evocabilityCount});
+        return {
+            haikus: result.haikus,
+            tokensUsed: result.tokensUsed,
+            evocabilityCount: result.evocabilityCount,
+            category: result.category,
+            generatedAt: FieldValue.serverTimestamp(),
+        };
+    }, (word, err) => logger.error('Evocability probe failed for word (non-fatal)', {dateKey, word, error: err.message}));
+
+    if (Object.keys(evocability).length > 0) {
+        await docRef.update({ evocability });
+    }
+
+    return evocability;
 }
 
 /**
@@ -645,34 +760,42 @@ async function generateWordsForDate(dateKey) {
         date: dateKey,
         seed,
         targetWords,
+        targetCategories: selectedCategories,
         blacklistWords,
         createdAt: FieldValue.serverTimestamp(),
         version: '1.0',
-        wordPoolVersion: '1.0'
+        wordPoolVersion: '1.0',
+        enrichment: {}
     });
 
     logger.info('Daily words generated successfully', { dateKey, targetWords, blacklistWords, seed });
 
-    const apiKey = process.env.GEMINI_API_KEY;
-    const apiUrl = defaultEndpointFor('gemini');
-
-    // Step 1: dictionary haikus first — embeddability scores feed into evaluation.
-    let dictionaryHaikus = {};
-    try {
-        dictionaryHaikus = await generateDictionaryHaikus(targetWords, dateKey, docRef);
-        logger.info('Dictionary haikus stored', { dateKey });
-    } catch (e) {
-        logger.error('Dictionary haiku generation failed (non-fatal)', { error: e.message });
-    }
-
-    // Step 2: zero-shot + one-shot probes (4 API calls).
-    try {
-        await runAIEvaluation(targetWords, blacklistWords, dateKey, docRef, apiKey, apiUrl, dictionaryHaikus);
-    } catch (e) {
-        logger.error('AI evaluation failed (non-fatal)', { error: e.message });
-    }
+    await enrichDay(dateKey, {targetWords, targetCategories: selectedCategories, blacklistWords, enrichment: {}});
 
     return { dateKey, targetWords, blacklistWords };
+}
+
+/** Run (or finish) a day's enrichment. Never rewrites the chosen words. */
+async function enrichDay(dateKey, data) {
+    const docRef = db.collection('dailyWords').doc(dateKey);
+    const apiKey = process.env.GEMINI_API_KEY;
+    const apiUrl = defaultEndpointFor('gemini');
+    const {targetWords, targetCategories = [], blacklistWords} = data;
+
+    await runEnrichment({
+        doc: data,
+        runners: {
+            dictionary: () => generateDictionaryHaikus(targetWords, dateKey, docRef),
+            evocability: () => generateEvocabilityProbes(targetWords, targetCategories, dateKey, docRef, apiKey, apiUrl),
+            evaluation: async ({dictionaryHaikus, evocability}) => {
+                await runAIEvaluation(targetWords, blacklistWords, dateKey, docRef, apiKey, apiUrl, dictionaryHaikus, evocability);
+                return true;
+            },
+        },
+        mark: (step, status) => docRef.update({[`enrichment.${step}`]: status}),
+        // Error severity with a stack so GCP Error Reporting groups and alerts on it.
+        report: (step, err) => logger.error(`nightly_enrichment_failed: ${step}`, {dateKey, step, error: err.message, stack: err.stack}),
+    });
 }
 
 /**
@@ -682,21 +805,22 @@ async function generateWordsForDate(dateKey) {
  * to generate consistent target and blacklist words for all users.
  */
 export const generateDailyWords = onSchedule({
-    schedule: '0 0 * * *',
+    // 00:00 creates the day; 01:00 and 02:00 finish anything a run left pending.
+    schedule: '0 0,1,2 * * *',
     timeZone: 'UTC',
     memory: '256MiB',
-    timeoutSeconds: 120
+    timeoutSeconds: 300
 }, async (event) => {
     const dateKey = new Date().toISOString().split('T')[0];
     logger.info('Generating daily words', { dateKey });
 
     const doc = await db.collection('dailyWords').doc(dateKey).get();
-    if (doc.exists) {
-        logger.info('Daily words already exist', { dateKey });
-        return;
-    }
-
     try {
+        if (doc.exists) {
+            if (pendingSteps(doc.data()).length > 0) await enrichDay(dateKey, doc.data());
+            return;
+        }
+
         await generateWordsForDate(dateKey);
     } catch (error) {
         logger.error('Error generating daily words', { error: error.message, stack: error.stack });
@@ -745,4 +869,117 @@ export const forceUpdateDailyWords = onCall({
         logger.error('forceUpdateDailyWords failed', { error: error.message, stack: error.stack });
         throw new HttpsError('internal', `Failed to generate words: ${error.message}`);
     }
+});
+
+/**
+ * Nightly score audit for the previous UTC day.
+ *
+ * Recomputes attempts / totalTokens / efficiencyScore / isWin / result from
+ * attemptsData (server-authoritative). Writes only when something is wrong,
+ * and stamps scoreAudited: true so audited docs are visible.
+ *
+ * Decision (2026-07-19): scheduled sweep, not onWrite — cheaper/simpler;
+ * accepted trade-off: a tampered score can sit on the leaderboard until ~00:30 UTC.
+ *
+ * Runs at 00:30 UTC, after generateDailyWords (00:00 UTC).
+ */
+/**
+ * Hand out a day's probe prompts once the caller's game is over.
+ * Limit: sessions are client-written, so this stops casual peeking, not a
+ * player who completes a throwaway session first.
+ */
+export const getTrainingLog = onCall({maxInstances: 10, timeoutSeconds: 15, memory: '256MiB', cors: true}, async (request) => {
+    if (!request.auth) {
+        throw new HttpsError('unauthenticated', 'Must be authenticated');
+    }
+    const {date, sessionId} = request.data ?? {};
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        throw new HttpsError('invalid-argument', 'date must be YYYY-MM-DD');
+    }
+    let session = null;
+    if (typeof sessionId === 'string' && sessionId.length > 0 && sessionId.length <= 128 && !sessionId.includes('/')) {
+        const snap = await db.collection('sessions').doc(sessionId).get();
+        session = snap.exists ? snap.data() : null;
+    }
+    const todayKey = new Date().toISOString().split('T')[0];
+    if (!canRevealTrainingLog({date, todayKey, uid: request.auth.uid, session})) {
+        throw new HttpsError('permission-denied', 'Finish the game to see the Training Log');
+    }
+    const revealDoc = await db.collection('dailyReveals').doc(date).get();
+    if (revealDoc.exists) return {reveal: revealDoc.data()};
+    // Days evaluated before the split still carry the probes on dailyWords.
+    const legacy = (await db.collection('dailyWords').doc(date).get()).data()?.aiEvaluation;
+    return {reveal: legacy?.zeroShot ? {zeroShot: legacy.zeroShot, oneShot: legacy.oneShot} : null};
+});
+
+export const auditDailySessions = onSchedule({
+    schedule: '30 0 * * *',
+    timeZone: 'UTC',
+    memory: '256MiB',
+    timeoutSeconds: 300
+}, async () => {
+    const dateKeys = auditSweepDates(new Date());
+
+    logger.info('auditDailySessions starting', { dateKeys });
+
+    const snapshot = await db.collection('sessions')
+        .where('gameDate', 'in', dateKeys)
+        .get();
+
+    let scanned = 0;
+    let corrected = 0;
+    let skipped = 0;
+    const BATCH_SIZE = 400;
+    let batch = db.batch();
+    let batchCount = 0;
+
+    // Sessions from SERVER_LOG_START_DATE on must carry a server attempt log.
+    // Unset = never required, so deploying before setting it cannot void
+    // legitimate pre-cutover wins.
+    const startDate = process.env.SERVER_LOG_START_DATE;
+
+    const logRefs = snapshot.docs.map((d) => db.collection('sessionAttempts').doc(d.id));
+    const logSnaps = logRefs.length > 0 ? await db.getAll(...logRefs) : [];
+    const serverLogs = new Map(logSnaps.map((l) => [l.id, l.exists ? l.data() : null]));
+
+    for (const docSnap of snapshot.docs) {
+        scanned++;
+        const sessionDoc = docSnap.data();
+        const requireServerLog = !!startDate && sessionDoc.gameDate >= startDate;
+        const log = serverLogs.get(docSnap.id);
+        // The log belongs to its owner; ignore one written under another uid.
+        const serverAttempts = log && log.userId === sessionDoc.userId && Array.isArray(log.attempts)
+            ? log.attempts
+            : null;
+        const { corrections, reasons } = auditSession(sessionDoc, { serverAttempts, requireServerLog });
+        if (!corrections) {
+            skipped++;
+            continue;
+        }
+
+        batch.update(docSnap.ref, {
+            ...corrections,
+            auditedAt: FieldValue.serverTimestamp(),
+        });
+        batchCount++;
+        corrected++;
+
+        logger.info('session corrected', {
+            sessionId: docSnap.id,
+            reasons,
+            corrections,
+        });
+
+        if (batchCount >= BATCH_SIZE) {
+            await batch.commit();
+            batch = db.batch();
+            batchCount = 0;
+        }
+    }
+
+    if (batchCount > 0) {
+        await batch.commit();
+    }
+
+    logger.info('auditDailySessions complete', { dateKeys, scanned, corrected, skipped });
 });

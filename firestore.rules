@@ -30,6 +30,29 @@ service cloud.firestore {
         && data.gameDate is string;
     }
     
+    // Audit stamps belong to the nightly function (admin SDK bypasses rules).
+    function setsNoAuditFields() {
+      return !request.resource.data.keys().hasAny(['scoreAudited', 'auditedAt']);
+    }
+
+    function changesNoAuditFields() {
+      return !request.resource.data.diff(resource.data).affectedKeys()
+        .hasAny(['scoreAudited', 'auditedAt']);
+    }
+
+    // A session is sealed once finished or once the audit has touched it.
+    function isSealed(data) {
+      return data.get('status', '') == 'completed' || data.get('scoreAudited', false) == true;
+    }
+
+    function keepsScoredFields() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+        'status', 'result', 'isWin', 'cheated', 'attempts', 'totalTokens',
+        'efficiencyScore', 'matchedWords', 'matchedWordsCount', 'attemptsData',
+        'targetWords', 'gameDate', 'userId'
+      ]);
+    }
+
     // Users collection
     match /users/{userId} {
       // Allow reading any user profile (for leaderboards and stats)
@@ -58,39 +81,44 @@ service cloud.firestore {
       // Users can create their own sessions
       allow create: if isAuthenticated()
         && isValidSession(request.resource.data)
-        && request.resource.data.userId == request.auth.uid;
+        && request.resource.data.userId == request.auth.uid
+        && setsNoAuditFields();
       
-      // Users can update their own sessions
-      // Allow update if: user is authenticated AND (existing doc has no userId OR userId matches)
+      // Users can update their own sessions. Every write path
+      // (saveSessionStart, saveSessionToFirestore) stamps userId at create,
+      // so the old "claim a userId-less doc" branch is gone — it let anyone
+      // hijack such a session.
       allow update: if isAuthenticated()
-        && (!resource.data.keys().hasAny(['userId']) || resource.data.userId == request.auth.uid)
-        && request.resource.data.userId == request.auth.uid;
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == request.auth.uid
+        && changesNoAuditFields()
+        && (!isSealed(resource.data) || keepsScoredFields());
       
       // No deletes allowed
       allow delete: if false;
     }
     
-    // Session events (detailed logs)
+    // Session events (detailed logs) — docs always carry userId (logEvent)
     match /sessionEvents/{sessionId} {
-      // Users can read their own session events
-      allow read: if isAuthenticated();
-      
-      // Users can create/update their own events
-      allow create, update: if isAuthenticated();
-      
+      // Owners read their own session events
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+
+      // Create must stamp the caller's uid; update must keep it
+      allow create: if isAuthenticated()
+        && request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthenticated()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == request.auth.uid;
+
       // No deletes allowed
       allow delete: if false;
     }
-    
-    // Leaderboard (singular - for daily rankings)
+
+    // Leaderboard (singular) — legacy: nothing writes it anymore; rankings
+    // are computed from public sessions. Locked to prevent score spoofing.
     match /leaderboard/{document=**} {
-      // Anyone can read leaderboard
       allow read: if true;
-      
-      // Only authenticated users can write their scores
-      allow create: if isAuthenticated();
-      allow update: if isAuthenticated();
-      allow delete: if false;
+      allow write: if false;
     }
     
     // Leaderboards (plural - for historical data)
@@ -118,6 +146,20 @@ service cloud.firestore {
 
       // Only Cloud Functions can write (using service account)
       allow write: if false;
+    }
+
+    // Server-recorded attempt log (written only by artyGenerateHaiku via the
+    // admin SDK). Clients get no access: the audit trusts this log precisely
+    // because a player cannot write it. Unmatched paths are already denied; this
+    // rule makes the intent explicit and survives a future catch-all.
+    match /sessionAttempts/{sessionId} {
+      allow read, write: if false;
+    }
+
+    // Probe prompts that would solve a day's puzzle. Served only by the
+    // getTrainingLog callable after game over.
+    match /dailyReveals/{date} {
+      allow read, write: if false;
     }
 
     // User AI provider settings (BYOM)

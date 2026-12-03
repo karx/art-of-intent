@@ -1,3 +1,4 @@
+import type { TrainingReveal } from '$lib/training-log';
 import { functions, httpsCallable } from '$lib/firebase';
 
 export interface HaikuResponse {
@@ -53,19 +54,29 @@ export function mapCallableError(err: any): Error {
 	}
 }
 
-export async function callArtyAPI(userPrompt: string, sessionId: string): Promise<HaikuResponse> {
+export async function callArtyAPI(
+	userPrompt: string,
+	sessionId: string,
+	day: { gameDate?: string; liveDate?: string } = {},
+): Promise<HaikuResponse> {
 	const artyGenerateHaiku = httpsCallable<
-		{ userPrompt: string; sessionId: string },
+		{ userPrompt: string; sessionId: string; gameDate?: string; liveDate?: string },
 		{ success: boolean; data: HaikuResponse }
 	>(functions, 'artyGenerateHaiku');
 
 	try {
-		const result = await artyGenerateHaiku({ userPrompt, sessionId });
+		const result = await artyGenerateHaiku({ userPrompt, sessionId, ...day });
 		if (!result.data.success) throw new Error('Failed to generate haiku');
 		return result.data.data;
 	} catch (err: any) {
 		throw mapCallableError(err);
 	}
+}
+
+/** Fetch a day's probe prompts; the server refuses until the game is over. */
+export async function fetchTrainingReveal(date: string, sessionId: string): Promise<TrainingReveal | null> {
+	const fn = httpsCallable<{ date: string; sessionId: string }, { reveal: TrainingReveal | null }>(functions, 'getTrainingLog');
+	return (await fn({ date, sessionId })).data.reveal;
 }
 
 /** Store the user's AI provider settings. Pass provider: null to clear. */

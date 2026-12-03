@@ -6,6 +6,7 @@ on:
     paths:
       - 'frontend/**'
       - 'functions/**'
+      - 'shared/**'
       - 'netlify.toml'
       - '.github/workflows/web.yml'
   pull_request:
@@ -13,6 +14,7 @@ on:
     paths:
       - 'frontend/**'
       - 'functions/**'
+      - 'shared/**'
 
 concurrency:
   group: web-${{ github.ref }}
@@ -28,7 +30,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: |
             frontend/package-lock.json
@@ -50,8 +52,8 @@ jobs:
         run: npm ci
         working-directory: functions
 
-      - name: Gateway & crypto tests
-        run: node --test test/gateway.test.js test/crypto.test.js
+      - name: Functions tests
+        run: npm test
         working-directory: functions
 
   build:
@@ -64,7 +66,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 

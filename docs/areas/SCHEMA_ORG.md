@@ -1,3 +1,14 @@
+---
+published: false
+title: "Schema.org Implementation"
+tags: [area]
+description: "Schema.org Implementation. Frontmatter added by the docs garden; content not re-verified."
+date: 2025-10-24
+layer: L2-System
+maturity: EVERGREEN
+para: Area
+---
+
 # Schema.org Implementation
 
 ## Overview
