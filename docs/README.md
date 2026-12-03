@@ -29,6 +29,7 @@ Folders follow PARA: `projects/` are runs with an end, `areas/` are maintained s
 ## Projects
 
 - [AI_GATEWAY_ENHANCED.md](projects/AI_GATEWAY_ENHANCED.md) — Pipeline: Enhanced AI Gateway
+- [FIRESTORE_RULES_HARDENING.md](projects/FIRESTORE_RULES_HARDENING.md) — Firestore rules hardening
 - [HAIKU_WALL.md](projects/HAIKU_WALL.md) — Daily Haiku Wall — communal gallery
 - [HARDENING_AND_DELIGHT.md](projects/HARDENING_AND_DELIGHT.md) — Pipeline — Hardening & Delight: Post-Review Phase Plan
 - [MULTI_PLATFORM.md](projects/MULTI_PLATFORM.md) — Pipeline: Multi-Platform Architecture

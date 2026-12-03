@@ -119,3 +119,24 @@ describe('sessionAttempts rules', () => {
         await assertFails(setDoc(r, { userId: 'alice', attempts: [] }));
     });
 });
+
+describe('merged ownership rules', () => {
+    const events = (uid) => doc(dbFor(uid), 'sessionEvents', 's1');
+
+    it('lets the owner create, append and read session events, and nobody else', async () => {
+        await assertSucceeds(setDoc(events('alice'), { userId: 'alice', events: ['a'] }, { merge: true }));
+        await assertSucceeds(setDoc(events('alice'), { userId: 'alice', events: ['b'] }, { merge: true }));
+        await assertSucceeds(getDoc(events('alice')));
+        await assertFails(getDoc(events('mallory')));
+        await assertFails(setDoc(events('mallory'), { userId: 'mallory' }, { merge: true }));
+    });
+
+    it('closes the legacy leaderboard to writes', async () => {
+        await assertFails(setDoc(doc(dbFor('alice'), 'leaderboard', 'x'), { score: 1 }));
+    });
+
+    it('no longer lets anyone claim a session that has no owner', async () => {
+        await seed({ sessionId: 's1', gameDate: '2026-12-01' });
+        await assertFails(updateDoc(ref('mallory'), { userId: 'mallory' }));
+    });
+});
