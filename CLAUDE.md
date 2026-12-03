@@ -49,7 +49,7 @@ frontend/          SvelteKit app (the game UI)
     routes/        Pages: +page.svelte (game), leaderboard/, insights/, help/, about/
     lib/           Shared: firebase.ts, api.ts, share-card.ts, stores/, scoring.ts, sound.ts
   static/          PWA assets: manifest, favicons, og image, robots.txt, sitemap
-functions/         Firebase Cloud Functions (Node.js 20)
+functions/         Firebase Cloud Functions (Node.js 22)
 docs/              Design docs, data model, future work
 scripts/           Admin utilities (manual-deploy-words.cjs, repo-scan.js)
 android/           Capacitor Android project
@@ -66,7 +66,7 @@ generate-icons.{html,cjs}     Icon generator utility
 
 - **Netlify** — primary hosting, serves `frontend/build` (SvelteKit static adapter)
 - **Firebase Hosting** — alternative hosting, also serves `frontend/build`
-- **Firebase Cloud Functions v2** (Node.js 20, `us-central1`) — `functions/` directory
+- **Firebase Cloud Functions v2** (Node.js 22, `us-central1`) — `functions/` directory
 - **Firestore** — database ID `alpha` (non-default; must be set explicitly in all queries)
 - **Firebase Auth** — anonymous + Google OAuth
 - **Capacitor** — wraps `frontend/build` into Android APK and iOS app

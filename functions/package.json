@@ -15,7 +15,7 @@
     "test:rules": "firebase emulators:exec --only firestore --project demo-aoi \"node --test test/rules.test.js\""
   },
   "engines": {
-    "node": "20"
+    "node": "22"
   },
   "keywords": [
     "firebase",

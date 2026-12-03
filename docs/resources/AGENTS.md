@@ -22,7 +22,7 @@ para: SkillSurface
 | Layer | Technology |
 |---|---|
 | Frontend | SvelteKit 2 + Svelte 5 runes (TypeScript, Vite, `adapter-static`) |
-| Cloud Functions | Firebase Cloud Functions v2, Node 20, ES modules |
+| Cloud Functions | Firebase Cloud Functions v2, Node 22, ES modules |
 | Database | Firestore, database ID **`alpha`** (non-default — must be explicit in all queries) |
 | Auth | Firebase Auth — anonymous + Google OAuth |
 | Hosting | Netlify (primary), Firebase Hosting (secondary) |

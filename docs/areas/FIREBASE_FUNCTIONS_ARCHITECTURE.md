@@ -11,7 +11,7 @@ para: Area
 
 # Cloud Functions
 
-Node 20, ES modules, `us-central1`, Firestore database `alpha`. Pure logic lives in `game-logic.js` and `nightly.js`; `index.js` is wiring.
+Node 22, ES modules, `us-central1`, Firestore database `alpha`. Pure logic lives in `game-logic.js` and `nightly.js`; `index.js` is wiring.
 
 | Function | Trigger | Does |
 |---|---|---|
