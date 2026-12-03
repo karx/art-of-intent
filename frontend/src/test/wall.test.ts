@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildWallEntries, type WallSession } from '$lib/wall';
+import { wallLink, wallDate, buildWallEntries, type WallSession } from '$lib/wall';
 
 const session = (over: Partial<WallSession> = {}): WallSession => ({
 	displayName: 'Basho',
@@ -54,5 +54,23 @@ describe('buildWallEntries', () => {
 	it('caps the wall at max entries', () => {
 		const many = Array.from({ length: 30 }, (_, i) => session({ efficiencyScore: i }));
 		expect(buildWallEntries(many, 12)).toHaveLength(12);
+	});
+});
+
+// UI review D - a game finished after midnight links to its own day's wall.
+describe('wall day routing', () => {
+	it('links to the plain wall for today', () => {
+		expect(wallLink('2026-12-02', '2026-12-02')).toEqual({ href: '/wall', label: "See today's haiku wall" });
+	});
+
+	it('links to the dated wall for an earlier game', () => {
+		expect(wallLink('2026-12-01', '2026-12-02')).toEqual({ href: '/wall?date=2026-12-01', label: 'See the 2026-12-01 haiku wall' });
+	});
+
+	it('accepts only a real past or present date from the URL', () => {
+		expect(wallDate('2026-12-01', '2026-12-02')).toBe('2026-12-01');
+		for (const bad of [null, '', '2026-13-01', '2026-02-30', '2026-12-03', '<x>']) {
+			expect(wallDate(bad, '2026-12-02')).toBe('2026-12-02');
+		}
 	});
 });
