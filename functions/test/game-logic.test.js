@@ -15,6 +15,8 @@ import {
     isValidArchiveDate,
     auditSession,
     buildAttemptRecord,
+    resolveAttemptDay,
+    auditSweepDates,
     buildEvocabilityInstruction,
     countEvocabilityHits,
 } from '../game-logic.js';
@@ -665,5 +667,44 @@ describe('auditSession with a server attempt log', () => {
             auditSession(claimedWin(), { serverAttempts: null, requireServerLog: false }),
             { corrections: null, reasons: [] }
         );
+    });
+});
+
+// Phase 0.5 / review R5 - a live game that crosses midnight keeps its own day.
+describe('resolveAttemptDay', () => {
+    const todayKey = '2026-12-02';
+
+    it('defaults to today and records the attempt (old clients)', () => {
+        assert.deepEqual(resolveAttemptDay({ todayKey }), { dateKey: todayKey, record: true });
+    });
+
+    it('accepts a live game from today or yesterday and records it', () => {
+        assert.deepEqual(resolveAttemptDay({ liveDate: '2026-12-02', todayKey }), { dateKey: '2026-12-02', record: true });
+        assert.deepEqual(resolveAttemptDay({ liveDate: '2026-12-01', todayKey }), { dateKey: '2026-12-01', record: true });
+    });
+
+    it('rejects a live date that is older, future or malformed', () => {
+        for (const liveDate of ['2026-11-30', '2026-12-03', 'yesterday', 7]) {
+            assert.ok(resolveAttemptDay({ liveDate, todayKey }).error, String(liveDate));
+        }
+    });
+
+    it('treats gameDate as practice: archive only, never recorded', () => {
+        assert.deepEqual(resolveAttemptDay({ gameDate: '2026-11-02', todayKey }), { dateKey: '2026-11-02', record: false });
+        assert.ok(resolveAttemptDay({ gameDate: todayKey, todayKey }).error);
+    });
+
+    it('rejects a request naming both', () => {
+        assert.ok(resolveAttemptDay({ gameDate: '2026-11-02', liveDate: todayKey, todayKey }).error);
+    });
+});
+
+describe('auditSweepDates', () => {
+    it('covers yesterday and the day before, so late finishers are re-checked', () => {
+        assert.deepEqual(auditSweepDates(new Date('2026-12-02T00:30:00Z')), ['2026-12-01', '2026-11-30']);
+    });
+
+    it('crosses month and year boundaries', () => {
+        assert.deepEqual(auditSweepDates(new Date('2027-01-01T00:30:00Z')), ['2026-12-31', '2026-12-30']);
     });
 });

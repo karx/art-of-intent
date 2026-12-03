@@ -51,3 +51,11 @@ describe('displayStreak', () => {
 		expect(displayStreak({ lastPlayed: '2026-07-04', streak: 9 }, '2026-07-07')).toBe(0);
 	});
 });
+
+// Phase 0.6 - recording by game date can hand advanceStreak an older day.
+describe('advanceStreak with an older game date', () => {
+	it('leaves the record untouched when the game predates the last play', () => {
+		const rec: StreakRecord = { lastPlayed: '2026-12-02', streak: 5 };
+		expect(advanceStreak(rec, '2026-12-01')).toEqual(rec);
+	});
+});
