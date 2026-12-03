@@ -30,7 +30,8 @@ function daysBetween(a: string, b: string): number | null {
 export function advanceStreak(prev: StreakRecord | null, today: string): StreakRecord {
 	if (prev && Number.isInteger(prev.streak) && prev.streak > 0) {
 		const gap = daysBetween(prev.lastPlayed, today);
-		if (gap === 0) return prev;
+		// Older than the last play (a stale tab finishing late): keep the record.
+		if (gap !== null && gap <= 0) return prev;
 		if (gap === 1) return { lastPlayed: today, streak: prev.streak + 1 };
 	}
 	return { lastPlayed: today, streak: 1 };

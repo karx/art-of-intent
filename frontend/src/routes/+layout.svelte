@@ -2,12 +2,13 @@
 	import { page } from '$app/stores';
 	import { authState, signInGoogle, signInAnon, signOutUser } from '$lib/stores/auth.svelte';
 	import { initStreak, currentStreak } from '$lib/stores/streak.svelte';
+	import { utcDateKey } from '$lib/game-date';
 	import { onMount } from 'svelte';
 
 	let { children } = $props();
 
-	const today = new Date().toISOString().split('T')[0];
-	const streak = $derived(currentStreak(today));
+	// Read the clock inside the derivation: a tab left open crosses midnight.
+	const streak = $derived(currentStreak(utcDateKey(new Date())));
 
 	let splashDismissed = $state(false);
 	let splashReady     = $state(false); // "READY." line appears

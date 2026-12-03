@@ -23,7 +23,8 @@ import {
     promptHitsBlacklist,
     deriveWordDifficulty,
     mapProviderError,
-    isValidArchiveDate,
+    resolveAttemptDay,
+    auditSweepDates,
     auditSession,
     buildAttemptRecord,
     buildEvocabilityInstruction,
@@ -235,7 +236,7 @@ export const artyGenerateHaiku = onCall({
     memory: '256MiB',
     cors: true
 }, async (request) => {
-    const {userPrompt, sessionId, gameDate} = request.data;
+    const {userPrompt, sessionId, gameDate, liveDate} = request.data;
 
     // Validate authentication
     if (!request.auth) {
@@ -251,16 +252,17 @@ export const artyGenerateHaiku = onCall({
         throw new HttpsError('invalid-argument', 'userPrompt must be 500 characters or less');
     }
 
-    // Practice mode: replay an archived day. The client only selects which
-    // past date — words and system prompt still load server-side below.
+    // The client only selects which day (practice archive, or a live game that
+    // crossed midnight) — words and system prompt still load server-side below.
     const todayKey = new Date().toISOString().split('T')[0];
-    if (gameDate !== undefined && !isValidArchiveDate(gameDate, todayKey)) {
-        throw new HttpsError('invalid-argument', 'gameDate must be a past date in YYYY-MM-DD format');
+    const day = resolveAttemptDay({gameDate, liveDate, todayKey});
+    if (day.error) {
+        throw new HttpsError('invalid-argument', day.error);
     }
 
     try {
         // ── Load the day's words from Firestore (server-side, tamper-proof) ──
-        const dateKey = gameDate ?? todayKey;
+        const {dateKey} = day;
         const dailyDoc = await db.collection('dailyWords').doc(dateKey).get();
         if (!dailyDoc.exists) {
             logger.error('Daily words not found for date', {dateKey});
@@ -395,7 +397,7 @@ export const artyGenerateHaiku = onCall({
         // Server-side attempt log (Phase 0.3): the client cannot write this
         // collection, so the nightly audit can verify tokens and matches
         // against it. Practice replays (gameDate set) have no session footprint.
-        if (gameDate === undefined && typeof sessionId === 'string' && sessionId.length > 0 && sessionId.length <= 128) {
+        if (day.record && typeof sessionId === 'string' && sessionId.length > 0 && sessionId.length <= 128) {
             await recordServerAttempt({
                 sessionId,
                 uid: request.auth.uid,
@@ -909,18 +911,12 @@ export const auditDailySessions = onSchedule({
     memory: '256MiB',
     timeoutSeconds: 300
 }, async () => {
-    const now = new Date();
-    const yesterday = new Date(Date.UTC(
-        now.getUTCFullYear(),
-        now.getUTCMonth(),
-        now.getUTCDate() - 1
-    ));
-    const dateKey = yesterday.toISOString().split('T')[0];
+    const dateKeys = auditSweepDates(new Date());
 
-    logger.info('auditDailySessions starting', { dateKey });
+    logger.info('auditDailySessions starting', { dateKeys });
 
     const snapshot = await db.collection('sessions')
-        .where('gameDate', '==', dateKey)
+        .where('gameDate', 'in', dateKeys)
         .get();
 
     let scanned = 0;
@@ -934,7 +930,6 @@ export const auditDailySessions = onSchedule({
     // Unset = never required, so deploying before setting it cannot void
     // legitimate pre-cutover wins.
     const startDate = process.env.SERVER_LOG_START_DATE;
-    const requireServerLog = !!startDate && dateKey >= startDate;
 
     const logRefs = snapshot.docs.map((d) => db.collection('sessionAttempts').doc(d.id));
     const logSnaps = logRefs.length > 0 ? await db.getAll(...logRefs) : [];
@@ -943,6 +938,7 @@ export const auditDailySessions = onSchedule({
     for (const docSnap of snapshot.docs) {
         scanned++;
         const sessionDoc = docSnap.data();
+        const requireServerLog = !!startDate && sessionDoc.gameDate >= startDate;
         const log = serverLogs.get(docSnap.id);
         // The log belongs to its owner; ignore one written under another uid.
         const serverAttempts = log && log.userId === sessionDoc.userId && Array.isArray(log.attempts)
@@ -978,5 +974,5 @@ export const auditDailySessions = onSchedule({
         await batch.commit();
     }
 
-    logger.info('auditDailySessions complete', { dateKey, scanned, corrected, skipped });
+    logger.info('auditDailySessions complete', { dateKeys, scanned, corrected, skipped });
 });

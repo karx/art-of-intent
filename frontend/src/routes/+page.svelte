@@ -4,6 +4,7 @@
 	import { db } from '$lib/firebase';
 	import { authState, signInGoogle, signInAnon } from '$lib/stores/auth.svelte';
 	import { callArtyAPI } from '$lib/api';
+	import { gameDay, attemptDayParams, utcDateKey } from '$lib/game-date';
 	import { gameState, applyAttemptResult } from '$lib/stores/game.svelte';
 	import { getRating, calculateEfficiency, computeEfficiencyScore } from '$lib/scoring';
 	import { generateShareCardSVG, shareCard, downloadCard, previewCard, type ShareCardData } from '$lib/share-card';
@@ -111,7 +112,9 @@
 		categories:   gameState.targetCategories,
 	}));
 	const rating     = $derived(getRating(efficiency));
-	const today      = new Date().toISOString().split('T')[0];
+	const today      = utcDateKey(new Date()); // day at mount: which puzzle to load
+	// The day this game belongs to; everything saved, counted or shared uses it.
+	const playedDay  = $derived(gameDay(gameState.currentDate, new Date()));
 	const creepClass = $derived(`creep-${creepSeverity(gameState.creepLevel)}`);
 	const trainingLog = $derived(buildTrainingLog({
 		date:           gameState.currentDate ?? today,
@@ -203,7 +206,7 @@
 	// ── Streak — count today once the game completes (idempotent) ────────────
 	// Practice games don't count: the streak rewards the daily ritual.
 	$effect(() => {
-		if (!practiceMode && gameState.gameOver && gameState.attempts > 0) recordPlayedToday(today);
+		if (!practiceMode && gameState.gameOver && gameState.attempts > 0) recordPlayedToday(playedDay);
 	});
 
 	// ── Scroll new trail items into view ──────────────────────────────────────
@@ -378,7 +381,7 @@
 			const resp         = await callArtyAPI(
 				text,
 				gameState.sessionId ?? '',
-				practiceMode ? gameState.currentDate ?? undefined : undefined,
+				attemptDayParams(practiceMode, gameState.currentDate),
 			);
 			stopThinking();
 			const responseText = resp.responseText;
@@ -477,8 +480,8 @@
 					userId:         user.uid,
 					displayName:    user.displayName ?? user.email ?? 'Anonymous',
 					userName:       user.displayName ?? 'Anonymous',
-					gameDate:       today,
-					date:           today,
+					gameDate:       playedDay,
+					date:           playedDay,
 					targetWords:    gameState.targetWords,
 					blacklistWords: gameState.blacklistWords,
 					status:         'in_progress',
@@ -546,8 +549,8 @@
 					userId:            user.uid,
 					displayName:       user.displayName ?? user.email ?? 'Anonymous',
 					userName:          user.displayName ?? 'Anonymous',
-					gameDate:          today,
-					date:              today,
+					gameDate:          playedDay,
+					date:              playedDay,
 					targetWords:       gameState.targetWords,
 					blacklistWords:    gameState.blacklistWords,
 					status:            'completed',
@@ -579,7 +582,7 @@
 			attempts:       gameState.attempts,
 			tokens:         gameState.totalTokens,
 			matches:        `${gameState.matchedWords.size}/${gameState.targetWords.length}`,
-			date:           today,
+			date:           playedDay,
 			userName:       authState.user?.displayName ?? 'Guest',
 			targetWords:    gameState.targetWords,
 			matchedWords:   [...gameState.matchedWords],
@@ -1057,7 +1060,7 @@
 			</div>
 			<div class="game-over-cta">
 				{#if practiceMode}Practice round — nothing was ranked or recorded. The daily puzzle awaits.
-				{:else if currentStreak(today) > 1}Day {currentStreak(today)} 🔥 — come back tomorrow to keep the streak alive.
+				{:else if currentStreak(utcDateKey(new Date())) > 1}Day {currentStreak(utcDateKey(new Date()))} 🔥 — come back tomorrow to keep the streak alive.
 				{:else}Come back tomorrow for a new challenge — and start a streak. 🔥
 				{/if}
 				{#if !practiceMode}<a class="wall-link" href="/wall">See today's haiku wall →</a>{/if}

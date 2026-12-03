@@ -241,6 +241,46 @@ export function isValidArchiveDate(dateKey, todayKey) {
 }
 
 /**
+ * Decide which day's words an attempt uses and whether it is logged.
+ * `gameDate` is practice (past archive day, never logged). `liveDate` is a
+ * ranked game that may have crossed midnight, so today or yesterday only.
+ * Neither means today (older clients).
+ *
+ * @returns {{ dateKey: string, record: boolean } | { error: string }}
+ */
+export function resolveAttemptDay({ gameDate, liveDate, todayKey }) {
+    if (gameDate !== undefined && liveDate !== undefined) {
+        return { error: 'Send either gameDate or liveDate, not both' };
+    }
+    if (gameDate !== undefined) {
+        return isValidArchiveDate(gameDate, todayKey)
+            ? { dateKey: gameDate, record: false }
+            : { error: 'gameDate must be a past date in YYYY-MM-DD format' };
+    }
+    if (liveDate !== undefined) {
+        const yesterday = shiftDateKey(todayKey, -1);
+        return liveDate === todayKey || liveDate === yesterday
+            ? { dateKey: liveDate, record: true }
+            : { error: 'liveDate must be today or yesterday (UTC)' };
+    }
+    return { dateKey: todayKey, record: true };
+}
+
+function shiftDateKey(dateKey, days) {
+    const [y, m, d] = dateKey.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + days)).toISOString().split('T')[0];
+}
+
+/**
+ * Days the nightly audit sweeps: yesterday, plus the day before to catch games
+ * finished after the previous sweep. Auditing a clean doc writes nothing.
+ */
+export function auditSweepDates(now) {
+    const todayKey = now.toISOString().split('T')[0];
+    return [shiftDateKey(todayKey, -1), shiftDateKey(todayKey, -2)];
+}
+
+/**
  * Leaderboard efficiency score. Lower is better.
  * Only victories score; losses and cheat runs are null.
  * Server-side copy of frontend/src/lib/scoring.ts — authoritative for audit.
