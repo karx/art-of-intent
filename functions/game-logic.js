@@ -281,6 +281,33 @@ export function auditSweepDates(now) {
 }
 
 /**
+ * Split an AI evaluation into what may sit on the public dailyWords doc and
+ * what would solve the puzzle (the probe prompts and replies). Public fields
+ * are an allowlist, so a new probe field stays private by default.
+ */
+export function splitAiEvaluation(evaluation) {
+    const publicPart = {};
+    for (const key of ['model', 'generatedAt', 'wordDifficulty', 'summary']) {
+        if (evaluation[key] !== undefined) publicPart[key] = evaluation[key];
+    }
+    return { publicPart, reveal: { zeroShot: evaluation.zeroShot, oneShot: evaluation.oneShot } };
+}
+
+/**
+ * May this caller see a day's probes? Today and yesterday can still be ranked
+ * (a game may cross midnight), so they require the caller's own completed
+ * session for that day. Older days are open: their puzzle is over.
+ */
+export function canRevealTrainingLog({ date, todayKey, uid, session }) {
+    if (!isValidArchiveDate(date, todayKey) && date !== todayKey) return false;
+    if (date < shiftDateKey(todayKey, -1)) return true;
+    return !!session
+        && session.userId === uid
+        && session.gameDate === date
+        && session.status === 'completed';
+}
+
+/**
  * Leaderboard efficiency score. Lower is better.
  * Only victories score; losses and cheat runs are null.
  * Server-side copy of frontend/src/lib/scoring.ts — authoritative for audit.

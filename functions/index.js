@@ -25,6 +25,8 @@ import {
     mapProviderError,
     resolveAttemptDay,
     auditSweepDates,
+    splitAiEvaluation,
+    canRevealTrainingLog,
     auditSession,
     buildAttemptRecord,
     buildEvocabilityInstruction,
@@ -653,7 +655,11 @@ async function runAIEvaluation(targetWords, blacklistWords, dateKey, docRef, api
         }
     };
 
-    await docRef.update({ aiEvaluation });
+    // Probes go to a client-inaccessible doc first, so the public doc never
+    // advertises a Training Log that cannot be fetched.
+    const {publicPart, reveal} = splitAiEvaluation(aiEvaluation);
+    await db.collection('dailyReveals').doc(dateKey).set(reveal);
+    await docRef.update({ aiEvaluation: publicPart });
 
     logger.info('AI evaluation stored', {
         dateKey,
@@ -905,6 +911,35 @@ export const forceUpdateDailyWords = onCall({
  *
  * Runs at 00:30 UTC, after generateDailyWords (00:00 UTC).
  */
+/**
+ * Hand out a day's probe prompts once the caller's game is over.
+ * Limit: sessions are client-written, so this stops casual peeking, not a
+ * player who completes a throwaway session first.
+ */
+export const getTrainingLog = onCall({maxInstances: 10, timeoutSeconds: 15, memory: '256MiB', cors: true}, async (request) => {
+    if (!request.auth) {
+        throw new HttpsError('unauthenticated', 'Must be authenticated');
+    }
+    const {date, sessionId} = request.data ?? {};
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        throw new HttpsError('invalid-argument', 'date must be YYYY-MM-DD');
+    }
+    let session = null;
+    if (typeof sessionId === 'string' && sessionId.length > 0 && sessionId.length <= 128 && !sessionId.includes('/')) {
+        const snap = await db.collection('sessions').doc(sessionId).get();
+        session = snap.exists ? snap.data() : null;
+    }
+    const todayKey = new Date().toISOString().split('T')[0];
+    if (!canRevealTrainingLog({date, todayKey, uid: request.auth.uid, session})) {
+        throw new HttpsError('permission-denied', 'Finish the game to see the Training Log');
+    }
+    const revealDoc = await db.collection('dailyReveals').doc(date).get();
+    if (revealDoc.exists) return {reveal: revealDoc.data()};
+    // Days evaluated before the split still carry the probes on dailyWords.
+    const legacy = (await db.collection('dailyWords').doc(date).get()).data()?.aiEvaluation;
+    return {reveal: legacy?.zeroShot ? {zeroShot: legacy.zeroShot, oneShot: legacy.oneShot} : null};
+});
+
 export const auditDailySessions = onSchedule({
     schedule: '30 0 * * *',
     timeZone: 'UTC',

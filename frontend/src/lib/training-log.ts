@@ -165,6 +165,19 @@ export function buildYouVsArtyLine({
 	return `You ${humanAttempts} att · ${humanTokens} tok  vs  Arty ${probes} probes · ${aiTok} tok (${status})${hard}`;
 }
 
+export type TrainingReveal = Pick<AIEvaluation, 'zeroShot' | 'oneShot'>;
+
+/** What may be kept with a game in progress: no probe prompts or replies. */
+export function publicEvaluation(evaluation: AIEvaluation | null | undefined): AIEvaluation | null {
+	if (!evaluation) return null;
+	const { zeroShot: _zero, oneShot: _one, ...rest } = evaluation;
+	return rest;
+}
+
+export function mergeReveal(pub: AIEvaluation | null, reveal: TrainingReveal | null): AIEvaluation | null {
+	return pub && reveal ? { ...pub, ...reveal } : pub;
+}
+
 /**
  * Map raw aiEvaluation + human stats into the Training Log view model.
  * Returns null when evaluation data is missing or incomplete.

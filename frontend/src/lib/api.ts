@@ -1,3 +1,4 @@
+import type { TrainingReveal } from '$lib/training-log';
 import { functions, httpsCallable } from '$lib/firebase';
 
 export interface HaikuResponse {
@@ -70,6 +71,12 @@ export async function callArtyAPI(
 	} catch (err: any) {
 		throw mapCallableError(err);
 	}
+}
+
+/** Fetch a day's probe prompts; the server refuses until the game is over. */
+export async function fetchTrainingReveal(date: string, sessionId: string): Promise<TrainingReveal | null> {
+	const fn = httpsCallable<{ date: string; sessionId: string }, { reveal: TrainingReveal | null }>(functions, 'getTrainingLog');
+	return (await fn({ date, sessionId })).data.reveal;
 }
 
 /** Store the user's AI provider settings. Pass provider: null to clear. */

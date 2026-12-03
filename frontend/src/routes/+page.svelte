@@ -3,7 +3,8 @@
 	import { doc, getDoc, setDoc, serverTimestamp, arrayUnion } from 'firebase/firestore';
 	import { db } from '$lib/firebase';
 	import { authState, signInGoogle, signInAnon } from '$lib/stores/auth.svelte';
-	import { callArtyAPI } from '$lib/api';
+	import { callArtyAPI, fetchTrainingReveal } from '$lib/api';
+	import { publicEvaluation, mergeReveal, type TrainingReveal } from '$lib/training-log';
 	import { gameDay, attemptDayParams, utcDateKey } from '$lib/game-date';
 	import { wallLink } from '$lib/wall';
 	import { gameState, applyAttemptResult } from '$lib/stores/game.svelte';
@@ -48,6 +49,9 @@
 	let thinking     = $state(false);
 	/** From dailyWords.aiEvaluation — powers the post-game Training Log. */
 	let aiEvaluation = $state<AIEvaluation | null>(null);
+	/** Probe prompts — fetched after game over, held in memory only. */
+	let reveal = $state<TrainingReveal | null>(null);
+	let sessionSaved: Promise<void> = Promise.resolve();
 	/** Post-game trail panel tab: player's trail vs Arty's training log. */
 	let postGameTab  = $state<'trail' | 'training'>('trail');
 	let thinkingRemark = $state('contemplating...');
@@ -120,7 +124,7 @@
 	const creepClass = $derived(`creep-${creepSeverity(gameState.creepLevel)}`);
 	const trainingLog = $derived(buildTrainingLog({
 		date:           gameState.currentDate ?? today,
-		aiEvaluation,
+		aiEvaluation:   mergeReveal(aiEvaluation, reveal),
 		humanAttempts:  gameState.attempts,
 		humanTokens:    gameState.totalTokens,
 		targetWords:    gameState.targetWords,
@@ -200,7 +204,7 @@
 			gameState.blacklistWords   = saved.blacklistWords   ?? [];
 			gameState.currentDate    = saved.currentDate   ?? today;
 			trail                    = saved.trail         ?? [];
-			aiEvaluation             = saved.aiEvaluation  ?? null;
+			aiEvaluation             = publicEvaluation(saved.aiEvaluation);
 			return true;
 		} catch { return false; }
 	}
@@ -209,6 +213,20 @@
 	// Practice games don't count: the streak rewards the daily ritual.
 	$effect(() => {
 		if (!practiceMode && gameState.gameOver && gameState.attempts > 0) recordPlayedToday(playedDay);
+	});
+
+	// ── Training Log reveal — only once the game is over ─────────────────────
+	let revealRequested = false;
+	$effect(() => {
+		const date = gameState.currentDate;
+		const id = gameState.sessionId;
+		if (revealRequested || !gameState.gameOver || !aiEvaluation || !date || !id) return;
+		revealRequested = true;
+		// The server checks the saved session, so wait for the write to land.
+		sessionSaved
+			.then(() => fetchTrainingReveal(date, id))
+			.then((r) => (reveal = r))
+			.catch(() => { /* no Training Log for this run — non-fatal */ });
 	});
 
 	// ── Scroll new trail items into view ──────────────────────────────────────
@@ -238,7 +256,7 @@
 				try {
 					const snap = await getDoc(doc(db, 'dailyWords', gameState.currentDate));
 					if (snap.exists()) {
-						aiEvaluation = (snap.data().aiEvaluation as AIEvaluation | undefined) ?? null;
+						aiEvaluation = publicEvaluation(snap.data().aiEvaluation as AIEvaluation | undefined);
 						saveToStorage();
 					}
 				} catch { /* non-fatal */ }
@@ -264,7 +282,7 @@
 			gameState.blacklistWords   = data.blacklistWords   ?? [];
 			gameState.currentDate    = date;
 			gameState.sessionId      = crypto.randomUUID();
-			aiEvaluation             = (data.aiEvaluation as AIEvaluation | undefined) ?? null;
+			aiEvaluation             = publicEvaluation(data.aiEvaluation as AIEvaluation | undefined);
 			error = '';
 			saveToStorage();
 			saveSessionStart();
@@ -303,7 +321,7 @@
 		sound.playCheatCode();
 		if (allMatched) setTimeout(() => sound.playVictory(), 650);
 		saveToStorage();
-		if (allMatched) saveSessionToFirestore();
+		if (allMatched) sessionSaved = saveSessionToFirestore();
 	}
 
 	// ── Game loop ─────────────────────────────────────────────────────────────
@@ -370,7 +388,7 @@
 			prompt = '';
 			error  = '';
 			saveToStorage();
-			if (creepMaxed) saveSessionToFirestore();
+			if (creepMaxed) sessionSaved = saveSessionToFirestore();
 			return;
 		}
 
@@ -428,7 +446,7 @@
 			trail  = [...trail, entry];
 			prompt = '';
 			saveToStorage();
-			if (next.gameOver) saveSessionToFirestore();
+			if (next.gameOver) sessionSaved = saveSessionToFirestore();
 		} catch (e: any) {
 			stopThinking();
 			error = e.message;

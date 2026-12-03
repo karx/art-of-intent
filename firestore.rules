@@ -154,6 +154,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Probe prompts that would solve a day's puzzle. Served only by the
+    // getTrainingLog callable after game over.
+    match /dailyReveals/{date} {
+      allow read, write: if false;
+    }
+
     // User AI provider settings (BYOM)
     // Encrypted API keys — owner read/write only; Cloud Functions bypass rules
     match /userSettings/{userId} {
