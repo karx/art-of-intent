@@ -62,6 +62,17 @@ describe('UI review findings', () => {
 		expect(rule(css, '.voice-btn::before')).not.toContain('MIC');
 	});
 
+	it('E: phone overrides come after the base rules, or the cascade ignores them', () => {
+		const media = layout.indexOf('@media (max-width: 480px)');
+		for (const base of ['\n\t.top-bar-name {', '\n\t.top-bar-user {', '\n\t.top-bar-section {']) {
+			expect(media).toBeGreaterThan(layout.indexOf(base));
+		}
+	});
+
+	it('E: the two sides of the top bar keep a gap', () => {
+		expect(rule(css, '\n.top-bar')).toContain('gap:');
+	});
+
 	it('E: the top bar never wraps; the player name truncates', () => {
 		// Newline + one tab: the base rules, not the same selectors inside a media query.
 		expect(rule(layout, '\n\t.top-bar-name')).toContain('white-space: nowrap');
