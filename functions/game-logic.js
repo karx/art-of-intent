@@ -171,8 +171,11 @@ No numbering, no titles, no commentary.`;
  */
 export function countEvocabilityHits(haikus, word) {
     if (!Array.isArray(haikus) || !word) return 0;
-    const lower = word.toLowerCase();
-    return haikus.filter((h) => String(h).toLowerCase().includes(lower)).length;
+    // Whole word only: "rainbow" does not leak "rain". Gameplay matching is
+    // deliberately left as substring.
+    const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const whole = new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'iu');
+    return haikus.filter((h) => whole.test(String(h))).length;
 }
 
 /**

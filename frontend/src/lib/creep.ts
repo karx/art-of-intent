@@ -19,3 +19,8 @@ export function creepFeedback(prev: number, next: number): 'flash' | 'shake' | n
 	if (next <= prev) return null;
 	return next >= SHAKE_THRESHOLD ? 'shake' : 'flash';
 }
+
+/** One class per cue, so a shake never also flashes. */
+export function creepClasses(cue: 'flash' | 'shake' | null): { shake: boolean; flash: boolean } {
+	return { shake: cue === 'shake', flash: cue === 'flash' };
+}

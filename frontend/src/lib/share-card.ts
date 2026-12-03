@@ -18,6 +18,8 @@ export interface ShareCardData {
 	efficiencyScore?: number | null;
 	/** Optional You-vs-Arty comparison line; omitted from card when null/undefined */
 	youVsArty?: string | null;
+	/** Archived-puzzle replay: the card says so, since it is unranked. */
+	practice?: boolean;
 	responseTrail: {
 		number: number;
 		prompt: string;
@@ -170,7 +172,7 @@ export function generateShareCardSVG(data: ShareCardData): string {
 	}
   <text x="${leftPad}" y="47" style="font-size:26px;font-weight:bold;fill:${c.cyan};letter-spacing:3px;">ART OF INTENT</text>
   <text x="${leftPad}" y="68" style="font-size:10px;fill:${c.dim};letter-spacing:2px;">HAIKU CHALLENGE</text>
-  <text x="${width - 55}" y="36" style="font-size:12px;fill:${c.dim};text-anchor:end;">${xe(date)}</text>
+  <text x="${width - 55}" y="36" style="font-size:12px;fill:${c.dim};text-anchor:end;">${xe(date)}${data.practice ? ' · PRACTICE' : ''}</text>
   <text x="${width - 55}" y="55" style="font-size:18px;font-weight:bold;fill:${resultColor};text-anchor:end;letter-spacing:2px;">${xe(result)}${cheated ? ' \u2746' : ''}</text>
   <text x="${width - 55}" y="72" style="font-size:13px;fill:${c.cyan};text-anchor:end;">${xe(userName)}</text>
 

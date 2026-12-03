@@ -19,6 +19,26 @@ export interface ResultPayload {
 	p?: true;             // practice run — unranked, not the daily puzzle (omitted for daily runs)
 }
 
+const MAX_TOKEN_LENGTH = 1000;
+const MAX_WORDS = 10;
+const MAX_ATTEMPTS = 1000;
+const MAX_TOKENS = 10_000_000;
+
+function isCount(value: unknown, max: number): value is number {
+	return Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max;
+}
+
+/** The fields must agree with each other: a token is user-supplied. */
+function isConsistent(p: ResultPayload): boolean {
+	return (
+		p.n >= 1 &&
+		p.w.length === p.n &&
+		p.w.filter((bit) => bit === 1).length === p.m &&
+		(p.r === 'W') === (p.m === p.n) &&
+		p.s === computeEfficiencyScore({ won: p.r === 'W', cheated: p.c === true, attempts: p.a, totalTokens: p.t })
+	);
+}
+
 const SITE_URL = 'https://art-of-intent.netlify.app/';
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -60,9 +80,10 @@ export function encodeResult(payload: ResultPayload): string {
 /** Token → payload. Defensive: user-supplied hashes return null on any problem, never throw. */
 export function decodeResult(token: string): ResultPayload | null {
 	try {
+		if (token.length > MAX_TOKEN_LENGTH) return null;
 		const json = atob(token.replaceAll('-', '+').replaceAll('_', '/'));
 		const p = JSON.parse(json);
-		return isValidPayload(p) ? p : null;
+		return isValidPayload(p) && isConsistent(p) ? p : null;
 	} catch {
 		return null;
 	}
@@ -78,10 +99,10 @@ function isValidPayload(p: unknown): p is ResultPayload {
 	return (
 		o.v === 1 &&
 		typeof o.d === 'string' && DATE_RE.test(o.d) &&
-		typeof o.a === 'number' &&
-		typeof o.t === 'number' &&
-		typeof o.m === 'number' &&
-		typeof o.n === 'number' &&
+		isCount(o.a, MAX_ATTEMPTS) &&
+		isCount(o.t, MAX_TOKENS) &&
+		isCount(o.m, MAX_WORDS) &&
+		isCount(o.n, MAX_WORDS) &&
 		(o.s === null || typeof o.s === 'number') &&
 		Array.isArray(o.w) && o.w.every((b) => b === 0 || b === 1) &&
 		(o.r === 'W' || o.r === 'L') &&

@@ -267,3 +267,8 @@ export function buildTrainingLog({
 		difficultyBadges,
 	};
 }
+
+/** A missing evaluation is re-read at most once per UTC day (a late nightly run still lands). */
+export function shouldBackfillEvaluation(lastCheckedDay: string | null, now: Date): boolean {
+	return lastCheckedDay !== now.toISOString().split('T')[0];
+}

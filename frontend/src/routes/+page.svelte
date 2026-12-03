@@ -4,7 +4,8 @@
 	import { db } from '$lib/firebase';
 	import { authState, signInGoogle, signInAnon } from '$lib/stores/auth.svelte';
 	import { callArtyAPI, fetchTrainingReveal } from '$lib/api';
-	import { publicEvaluation, mergeReveal, type TrainingReveal } from '$lib/training-log';
+	import { publicEvaluation, mergeReveal, shouldBackfillEvaluation, type TrainingReveal } from '$lib/training-log';
+	import { creepClasses } from '$lib/creep';
 	import { gameDay, attemptDayParams, utcDateKey } from '$lib/game-date';
 	import { wallLink } from '$lib/wall';
 	import { gameState, applyAttemptResult } from '$lib/stores/game.svelte';
@@ -161,6 +162,8 @@
 		return d.toISOString().split('T')[0];
 	}
 
+	const EVAL_CHECKED_KEY = 'aoi_eval_checked';
+
 	// ── localStorage persistence ───────────────────────────────────────────────
 	const LS_KEY = practiceMode ? 'aoi_practice' : `aoi_game_${today}`;
 
@@ -252,12 +255,13 @@
 		if (!practiceMode && loadFromStorage() && gameState.targetWords.length > 0) {
 			error = '';
 			// Older local saves lack aiEvaluation — backfill without resetting the game
-			if (!aiEvaluation && gameState.currentDate) {
+			if (!aiEvaluation && gameState.currentDate && shouldBackfillEvaluation(localStorage.getItem(EVAL_CHECKED_KEY), new Date())) {
 				try {
 					const snap = await getDoc(doc(db, 'dailyWords', gameState.currentDate));
 					if (snap.exists()) {
 						aiEvaluation = publicEvaluation(snap.data().aiEvaluation as AIEvaluation | undefined);
 						saveToStorage();
+						localStorage.setItem(EVAL_CHECKED_KEY, utcDateKey(new Date()));
 					}
 				} catch { /* non-fatal */ }
 			}
@@ -611,6 +615,7 @@
 			cheated:        gameState.cheated,
 			efficiencyScore: gameState.cheated ? null : efficiency,
 			youVsArty:      youVsArtyLine,
+			practice:       practiceMode,
 			responseTrail: trail
 				.filter(e => !e.violation)
 				.map(e => ({
@@ -742,7 +747,7 @@
 {:else}
 
 	<!-- ── Word display (sticky) ─────────────────────────────────────────── -->
-	<section class="game-words-section" class:creep-shake={creepAnim === 'shake'} aria-label="Today's words">
+	<section class="game-words-section" class:creep-shake={creepClasses(creepAnim).shake} aria-label="Today's words">
 		<div class="words-container">
 
 			<div class="words-group target-group">
@@ -777,7 +782,7 @@
 			<span>ATT <strong>{gameState.attempts}</strong>/10</span>
 			<span>TOK <strong>{gameState.totalTokens}</strong></span>
 			<span>MAT <strong>{gameState.matchedWords.size}/{gameState.targetWords.length}</strong></span>
-			<span>CREEP <strong class="creep-indicator {creepClass}" class:creep-flash={creepAnim !== null}>{gameState.creepLevel}</strong>/100</span>
+			<span>CREEP <strong class="creep-indicator {creepClass}" class:creep-flash={creepClasses(creepAnim).flash}>{gameState.creepLevel}</strong>/100</span>
 			{#if runRating}
 				<span class="text-{runRating.rating.color}">{runRating.perAttempt} tok/att {runRating.rating.stars}</span>
 			{/if}

@@ -28,12 +28,19 @@ export interface WallEntry {
 	cheated: boolean;
 }
 
+const LINK_RE = /(https?:|www\.|\b[\w-]+\.(com|net|org|io|app|xyz|ru|in)\b)/i;
+
+/** Session text is client-written, so only haiku-shaped, link-free text reaches the wall. */
+export function isHaikuText(text: string): boolean {
+	return text.length <= 200 && text.trim().split('\n').length <= 5 && !LINK_RE.test(text);
+}
+
 /** Best honest-attempt haiku per session, most efficient first, cheat runs last. */
 export function buildWallEntries(sessions: WallSession[], max = 20): WallEntry[] {
 	const entries: WallEntry[] = [];
 	for (const s of sessions) {
 		const featured = (s.attemptsData ?? [])
-			.filter((a) => !a.isViolation && (a.foundWords?.length ?? 0) > 0 && a.response)
+			.filter((a) => !a.isViolation && (a.foundWords?.length ?? 0) > 0 && a.response && isHaikuText(a.response))
 			.reduce<WallAttempt | null>(
 				(best, a) => (!best || a.foundWords.length > best.foundWords.length ? a : best),
 				null,
