@@ -33,3 +33,10 @@ export function computeEfficiencyScore({ won, cheated, attempts, totalTokens }: 
 	if (!won || cheated) return null;
 	return attempts * 10 + Math.floor(totalTokens / 10);
 }
+
+/** Rating for a run in progress; null until Arty has spent tokens on it. */
+export function rateRun(totalTokens: number, attempts: number): { perAttempt: number; rating: Rating } | null {
+	if (attempts === 0 || totalTokens === 0) return null;
+	const perAttempt = calculateEfficiency(totalTokens, attempts);
+	return { perAttempt, rating: getRating(perAttempt) };
+}

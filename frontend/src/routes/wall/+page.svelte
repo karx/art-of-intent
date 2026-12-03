@@ -2,9 +2,13 @@
 	import { onMount } from 'svelte';
 	import { collection, query, where, orderBy, limit, getDocs } from 'firebase/firestore';
 	import { db } from '$lib/firebase';
-	import { buildWallEntries, type WallEntry } from '$lib/wall';
+	import { buildWallEntries, wallDate, type WallEntry } from '$lib/wall';
+	import { utcDateKey } from '$lib/game-date';
+	import { browser } from '$app/environment';
 
-	const today = new Date().toISOString().split('T')[0];
+	const todayKey = utcDateKey(new Date());
+	const day = wallDate(browser ? new URLSearchParams(location.search).get('date') : null, todayKey);
+	const isToday = day === todayKey;
 
 	let entries = $state<WallEntry[]>([]);
 	let loading = $state(true);
@@ -17,7 +21,7 @@
 					collection(db, 'sessions'),
 					where('result',  '==', 'victory'),
 					where('cheated', '==', false),
-					where('gameDate','==', today),
+					where('gameDate','==', day),
 					orderBy('efficiencyScore', 'asc'),
 					limit(20),
 				)),
@@ -25,7 +29,7 @@
 					collection(db, 'sessions'),
 					where('result',  '==', 'victory'),
 					where('cheated', '==', true),
-					where('gameDate','==', today),
+					where('gameDate','==', day),
 				)),
 			]);
 			entries = buildWallEntries([...honest.docs, ...cheats.docs].map((d) => d.data()));
@@ -47,7 +51,7 @@
 	<section class="wall" aria-label="Today's haiku wall">
 		<div class="wall-header">
 			<h2>HAIKU WALL</h2>
-			<span class="wall-date">{today} · today's winning haikus</span>
+			<span class="wall-date">{day} · {isToday ? "today's winning haikus" : 'winning haikus'}</span>
 		</div>
 
 		{#if loading}
@@ -56,7 +60,7 @@
 			<div class="wall-empty" role="alert">{error}</div>
 		{:else if entries.length === 0}
 			<div class="wall-empty">
-				No winning haikus yet today. The wall is blank — be the first.
+				{isToday ? 'No winning haikus yet today. The wall is blank — be the first.' : 'No winning haikus on this day.'}
 				<div class="wall-cta"><a href="/">&gt; Play today's puzzle</a></div>
 			</div>
 		{:else}

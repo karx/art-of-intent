@@ -56,3 +56,17 @@ export function buildWallEntries(sessions: WallSession[], max = 20): WallEntry[]
 	});
 	return entries.slice(0, max);
 }
+
+/** The wall date asked for in the URL; anything but a real, non-future day means today. */
+export function wallDate(param: string | null, todayKey: string): string {
+	if (!param || !/^\d{4}-\d{2}-\d{2}$/.test(param) || param > todayKey) return todayKey;
+	const parsed = new Date(`${param}T00:00:00Z`);
+	return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(param) ? param : todayKey;
+}
+
+/** Link from a finished game to the wall that will include it. */
+export function wallLink(gameDay: string, todayKey: string): { href: string; label: string } {
+	return gameDay === todayKey
+		? { href: '/wall', label: "See today's haiku wall" }
+		: { href: `/wall?date=${gameDay}`, label: `See the ${gameDay} haiku wall` };
+}

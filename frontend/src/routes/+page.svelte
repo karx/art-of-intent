@@ -5,8 +5,9 @@
 	import { authState, signInGoogle, signInAnon } from '$lib/stores/auth.svelte';
 	import { callArtyAPI } from '$lib/api';
 	import { gameDay, attemptDayParams, utcDateKey } from '$lib/game-date';
+	import { wallLink } from '$lib/wall';
 	import { gameState, applyAttemptResult } from '$lib/stores/game.svelte';
-	import { getRating, calculateEfficiency, computeEfficiencyScore } from '$lib/scoring';
+	import { rateRun, getRating, calculateEfficiency, computeEfficiencyScore } from '$lib/scoring';
 	import { generateShareCardSVG, shareCard, downloadCard, previewCard, type ShareCardData } from '$lib/share-card';
 	import remarksData from '$lib/arty-remarks.json';
 	import { sound } from '$lib/sound';
@@ -112,6 +113,7 @@
 		categories:   gameState.targetCategories,
 	}));
 	const rating     = $derived(getRating(efficiency));
+	const runRating  = $derived(rateRun(gameState.totalTokens, gameState.attempts));
 	const today      = utcDateKey(new Date()); // day at mount: which puzzle to load
 	// The day this game belongs to; everything saved, counted or shared uses it.
 	const playedDay  = $derived(gameDay(gameState.currentDate, new Date()));
@@ -758,8 +760,8 @@
 			<span>TOK <strong>{gameState.totalTokens}</strong></span>
 			<span>MAT <strong>{gameState.matchedWords.size}/{gameState.targetWords.length}</strong></span>
 			<span>CREEP <strong class="creep-indicator {creepClass}" class:creep-flash={creepAnim !== null}>{gameState.creepLevel}</strong>/100</span>
-			{#if gameState.attempts > 0}
-				<span class="text-{rating.color}">{efficiency} tok/att {rating.stars}</span>
+			{#if runRating}
+				<span class="text-{runRating.rating.color}">{runRating.perAttempt} tok/att {runRating.rating.stars}</span>
 			{/if}
 		</div>
 	</section>
@@ -1063,7 +1065,10 @@
 				{:else if currentStreak(utcDateKey(new Date())) > 1}Day {currentStreak(utcDateKey(new Date()))} 🔥 — come back tomorrow to keep the streak alive.
 				{:else}Come back tomorrow for a new challenge — and start a streak. 🔥
 				{/if}
-				{#if !practiceMode}<a class="wall-link" href="/wall">See today's haiku wall →</a>{/if}
+				{#if !practiceMode}
+					{@const wall = wallLink(playedDay, utcDateKey(new Date()))}
+					<a class="wall-link" href={wall.href}>{wall.label} →</a>
+				{/if}
 			</div>
 		</div>
 	{/if}
@@ -1579,10 +1584,12 @@
 
 	/* Difficulty badges on target words (post-game only) */
 	.diff-badge {
-		font-size: 9px;
+		display: inline-block;
+		margin-left: var(--spacing-xs);
+		padding: 0 var(--spacing-xs);
+		font-size: var(--fs-label);
 		letter-spacing: 0.06em;
-		margin-left: 2px;
-		opacity: 0.85;
+		background: var(--badge-bg);
 	}
 	.word-badge.diff-low .diff-badge    { color: var(--success-color); }
 	.word-badge.diff-medium .diff-badge { color: var(--warning-color); }
