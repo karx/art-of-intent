@@ -5,6 +5,7 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
     buildSystemInstruction,
     buildProbeStrategyInstruction,
@@ -14,6 +15,7 @@ import {
     mapProviderError,
     isValidArchiveDate,
     auditSession,
+    computeEfficiencyScore,
     buildAttemptRecord,
     resolveAttemptDay,
     splitAiEvaluation,
@@ -759,5 +761,26 @@ describe('canRevealTrainingLog', () => {
         assert.equal(canRevealTrainingLog({ ...base, date: '2026-11-30', session: null }), true);
         assert.equal(canRevealTrainingLog({ ...base, date: '2026-12-03', session: done }), false);
         assert.equal(canRevealTrainingLog({ ...base, date: 'x', session: done }), false);
+    });
+});
+
+// Phase 2.5 - the server formula must match the frontend on the same fixtures.
+describe('scoring parity (shared fixtures)', () => {
+    const cases = JSON.parse(readFileSync(new URL('../../shared/scoring-cases.json', import.meta.url), 'utf8'));
+    for (const { score, ...input } of cases) {
+        it(`attempts ${input.attempts} tokens ${input.totalTokens}`, () => {
+            assert.equal(computeEfficiencyScore(input), score);
+        });
+    }
+});
+
+// Phase 2.6 - a longer word containing the target is not a leak of the target.
+describe('countEvocabilityHits word boundaries', () => {
+    it('does not count rain inside rainbow or train', () => {
+        assert.equal(countEvocabilityHits(['a rainbow arcs', 'the night train'], 'rain'), 0);
+    });
+
+    it('counts the word itself, any case, next to punctuation', () => {
+        assert.equal(countEvocabilityHits(['Rain, at last', 'soft rain.', 'no match'], 'rain'), 2);
     });
 });

@@ -1,0 +1,8 @@
+[
+  { "won": true,  "cheated": false, "attempts": 1,  "totalTokens": 0,     "score": 10 },
+  { "won": true,  "cheated": false, "attempts": 3,  "totalTokens": 60,    "score": 36 },
+  { "won": true,  "cheated": false, "attempts": 12, "totalTokens": 11419, "score": 1261 },
+  { "won": true,  "cheated": false, "attempts": 2,  "totalTokens": 9,     "score": 20 },
+  { "won": false, "cheated": false, "attempts": 5,  "totalTokens": 500,   "score": null },
+  { "won": true,  "cheated": true,  "attempts": 1,  "totalTokens": 0,     "score": null }
+]
