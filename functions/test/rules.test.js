@@ -104,6 +104,14 @@ describe('sessions rules', () => {
     });
 });
 
+describe('dailyReveals rules', () => {
+    it('is closed to clients', async () => {
+        const r = doc(dbFor('alice'), 'dailyReveals', '2026-12-01');
+        await assertFails(getDoc(r));
+        await assertFails(setDoc(r, { oneShot: {} }));
+    });
+});
+
 describe('sessionAttempts rules', () => {
     it('is closed to clients, including the owner', async () => {
         const r = doc(dbFor('alice'), 'sessionAttempts', 's1');

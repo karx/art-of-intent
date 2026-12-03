@@ -16,6 +16,8 @@ import {
     auditSession,
     buildAttemptRecord,
     resolveAttemptDay,
+    splitAiEvaluation,
+    canRevealTrainingLog,
     auditSweepDates,
     buildEvocabilityInstruction,
     countEvocabilityHits,
@@ -706,5 +708,56 @@ describe('auditSweepDates', () => {
 
     it('crosses month and year boundaries', () => {
         assert.deepEqual(auditSweepDates(new Date('2027-01-01T00:30:00Z')), ['2026-12-31', '2026-12-30']);
+    });
+});
+
+// Phase 1 / review R6 - nothing readable before game over may solve the puzzle.
+describe('splitAiEvaluation', () => {
+    const full = {
+        model: 'm',
+        wordDifficulty: { moon: { difficulty: 'low' } },
+        summary: { zeroShotScore: 1, oneShotScore: 3, hardestWord: null },
+        zeroShot: { prompt: 'SECRET-0', response: 'r0' },
+        oneShot: { prompt: 'SECRET-1', response: 'r1' },
+    };
+
+    it('keeps prompts and probe replies out of the public half', () => {
+        const { publicPart } = splitAiEvaluation(full);
+        assert.ok(!JSON.stringify(publicPart).includes('SECRET'));
+        assert.deepEqual(Object.keys(publicPart).sort(), ['model', 'summary', 'wordDifficulty']);
+    });
+
+    it('puts both probes in the reveal half', () => {
+        assert.deepEqual(splitAiEvaluation(full).reveal, { zeroShot: full.zeroShot, oneShot: full.oneShot });
+    });
+
+    it('does not let an unknown new field default to public', () => {
+        const { publicPart } = splitAiEvaluation({ ...full, fewShot: { prompt: 'SECRET-2' } });
+        assert.ok(!JSON.stringify(publicPart).includes('SECRET'));
+    });
+});
+
+describe('canRevealTrainingLog', () => {
+    const base = { date: '2026-12-02', todayKey: '2026-12-02', uid: 'alice' };
+    const done = { userId: 'alice', gameDate: '2026-12-02', status: 'completed' };
+
+    it('allows the owner of a completed session for that day', () => {
+        assert.equal(canRevealTrainingLog({ ...base, session: done }), true);
+    });
+
+    it('refuses without a completed session of your own for that day', () => {
+        for (const session of [null, { ...done, status: 'in_progress' }, { ...done, userId: 'bob' }, { ...done, gameDate: '2026-12-01' }]) {
+            assert.equal(canRevealTrainingLog({ ...base, session }), false, JSON.stringify(session));
+        }
+    });
+
+    it('treats yesterday as still live (a game can cross midnight)', () => {
+        assert.equal(canRevealTrainingLog({ ...base, date: '2026-12-01', session: null }), false);
+    });
+
+    it('opens older days to anyone, and never future or malformed ones', () => {
+        assert.equal(canRevealTrainingLog({ ...base, date: '2026-11-30', session: null }), true);
+        assert.equal(canRevealTrainingLog({ ...base, date: '2026-12-03', session: done }), false);
+        assert.equal(canRevealTrainingLog({ ...base, date: 'x', session: done }), false);
     });
 });
