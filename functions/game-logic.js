@@ -359,12 +359,12 @@ export function buildAttemptRecord({ responseText, targetWords, userPromptTokens
  * scoreAudited: true so the UI/leaderboard can tell an audited doc from a
  * client-written one.
  *
- * Server attempt log (Phase 0.3): when `serverAttempts` is supplied, it is the
- * floor for attempts/totalTokens and the only authority for matched words on
- * non-cheated sessions. Client-only attempts (blacklist violations cost 0
+ * Server attempt log (Phase 0.3): once `requireServerLog` is set (sessions from
+ * the cutover date), the log is the floor for attempts/totalTokens and the only
+ * authority for matched words on non-cheated sessions. Before that it is ignored:
+ * a game in flight during rollout has only a partial log. Client-only attempts (blacklist violations cost 0
  * tokens and never reach the callable) sit on top of the server count.
- * `requireServerLog` marks sessions from after the cutover: a missing log then
- * means "no evidence", so any claimed win is voided. Cheat runs are client-only
+ * After the cutover a missing log means "no evidence", so a claimed win is voided. Cheat runs are client-only
  * by nature and are never scored, so the log does not apply to them.
  *
  * @param {object | null} sessionDoc - raw Firestore session document data
@@ -397,10 +397,8 @@ export function auditSession(sessionDoc, { serverAttempts = null, requireServerL
 
     const attemptsData = Array.isArray(sessionDoc.attemptsData) ? sessionDoc.attemptsData : [];
     const cheated = !!sessionDoc.cheated;
-    const serverLog = Array.isArray(serverAttempts)
-        ? serverAttempts
-        : (requireServerLog ? [] : null);
-    const useServerLog = serverLog !== null && !cheated;
+    const useServerLog = requireServerLog && !cheated;
+    const serverLog = Array.isArray(serverAttempts) ? serverAttempts : [];
 
     const sumTokens = (list) => list.reduce((sum, a) => sum + (Number(a?.totalTokens) || 0), 0);
     const expectedAttempts = useServerLog

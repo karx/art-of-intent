@@ -672,6 +672,17 @@ describe('auditSession with a server attempt log', () => {
             { corrections: null, reasons: [] }
         );
     });
+
+    // Rollout safety: a game started before the functions deploy has a partial
+    // log, and the old client crossing midnight logs against the wrong words.
+    it('ignores a partial server log before the cutover', () => {
+        for (const serverAttempts of [[], [{ totalTokens: 100, foundWords: ['stone'] }], [{ totalTokens: 9000, foundWords: [] }]]) {
+            assert.deepEqual(
+                auditSession(claimedWin(), { serverAttempts, requireServerLog: false }),
+                { corrections: null, reasons: [] }
+            );
+        }
+    });
 });
 
 // Phase 0.5 / review R5 - a live game that crosses midnight keeps its own day.
@@ -784,14 +795,3 @@ describe('countEvocabilityHits word boundaries', () => {
         assert.equal(countEvocabilityHits(['Rain, at last', 'soft rain.', 'no match'], 'rain'), 2);
     });
 });
-
-    // Rollout safety: a game started before the functions deploy has a partial
-    // log, and the old client crossing midnight logs against the wrong words.
-    it('ignores a partial server log before the cutover', () => {
-        for (const serverAttempts of [[], [{ totalTokens: 100, foundWords: ['stone'] }], [{ totalTokens: 9000, foundWords: [] }]]) {
-            assert.deepEqual(
-                auditSession(claimedWin(), { serverAttempts, requireServerLog: false }),
-                { corrections: null, reasons: [] }
-            );
-        }
-    });
