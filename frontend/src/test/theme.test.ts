@@ -63,8 +63,9 @@ describe('UI review findings', () => {
 	});
 
 	it('E: the top bar never wraps; the player name truncates', () => {
-		expect(rule(layout, '\t.top-bar-name')).toContain('white-space: nowrap');
-		expect(rule(layout, '\t.top-bar-user')).toContain('text-overflow: ellipsis');
-		expect(rule(layout, '\t.top-bar-signout')).toContain('white-space: nowrap');
+		// Newline + one tab: the base rules, not the same selectors inside a media query.
+		expect(rule(layout, '\n\t.top-bar-name')).toContain('white-space: nowrap');
+		expect(rule(layout, '\n\t.top-bar-user')).toContain('text-overflow: ellipsis');
+		expect(rule(layout, '\n\t.top-bar-signout')).toContain('white-space: nowrap');
 	});
 });
