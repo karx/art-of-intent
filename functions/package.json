@@ -11,7 +11,8 @@
     "shell": "firebase functions:shell",
     "start": "npm run shell",
     "deploy": "firebase deploy --only functions",
-    "logs": "firebase functions:log"
+    "logs": "firebase functions:log",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-aoi \"node --test test/rules.test.js\""
   },
   "engines": {
     "node": "20"
@@ -30,6 +31,8 @@
     "firebase-functions": "^6.6.0"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "firebase": "^12.19.0",
     "firebase-functions-test": "^3.4.1"
   }
 }
